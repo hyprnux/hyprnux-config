@@ -1,0 +1,119 @@
+{
+  "configs": {
+    "shortcuts": {
+      "windowClose": "Fermer la fenêtre",
+      "closeHint": "Rappeler comment fermer une fenêtre",
+      "windowKill": "Forcer à quitter (cliquer sur une fenêtre)",
+      "windowFloat": "Fenêtre flottante ou en mosaïque",
+      "windowMaximize": "Agrandir la fenêtre",
+      "windowFullscreen": "Plein écran",
+      "windowFullscreenSpoof": "Faux plein écran",
+      "windowPin": "Épingler la fenêtre",
+      "windowCycleNext": "Fenêtre suivante",
+      "windowCyclePrevious": "Fenêtre précédente",
+      "windowCenter": "Centrer la fenêtre",
+      "windowDrag": "Déplacer avec la souris",
+      "windowResizeDrag": "Redimensionner avec la souris",
+      "windowResizeSmall": "Redimensionner en 640x480",
+      "focusLeft": "Aller à la fenêtre de gauche",
+      "focusRight": "Aller à la fenêtre de droite",
+      "focusUp": "Aller à la fenêtre du haut",
+      "focusDown": "Aller à la fenêtre du bas",
+      "windowMoveLeft": "Déplacer la fenêtre à gauche",
+      "windowMoveRight": "Déplacer la fenêtre à droite",
+      "windowMoveUp": "Déplacer la fenêtre en haut",
+      "windowMoveDown": "Déplacer la fenêtre en bas",
+      "splitShrink": "Réduire la séparation",
+      "splitGrow": "Agrandir la séparation",
+      "windowColumnWidth": "Changer la largeur de la colonne",
+      "moveToPreviousWorkspace": "Envoyer la fenêtre à l'espace de gauche",
+      "moveToNextWorkspace": "Envoyer la fenêtre à l'espace de droite",
+      "moveToScratchpad": "Envoyer la fenêtre au bloc-notes",
+      "workspacePrevious": "Espace de gauche",
+      "workspaceNext": "Espace de droite",
+      "workspacePreviousOpen": "Espace précédent sur cet écran",
+      "workspaceNextOpen": "Espace suivant sur cet écran",
+      "workspacePreviousNumber": "Espace au numéro précédent",
+      "workspaceNextNumber": "Espace au numéro suivant",
+      "workspaceJumpLeft": "Sauter 5 espaces à gauche",
+      "workspaceJumpRight": "Sauter 5 espaces à droite",
+      "scratchpadToggle": "Afficher ou masquer le bloc-notes",
+      "brightnessUp": "Augmenter la luminosité",
+      "brightnessDown": "Baisser la luminosité",
+      "recordRegion": "Enregistrer une zone",
+      "recordScreen": "Enregistrer l'écran",
+      "recordScreenSound": "Enregistrer l'écran avec le son",
+      "suspend": "Mettre en veille",
+      "powerOff": "Éteindre",
+      "powerMenu": "Menu d'arrêt",
+      "terminal": "Terminal",
+      "fileManager": "Gestionnaire de fichiers",
+      "browser": "Navigateur",
+      "codeEditor": "Éditeur de code",
+      "officeSoftware": "Suite bureautique",
+      "textEditor": "Éditeur de texte",
+      "volumeMixer": "Mélangeur de volume",
+      "taskManager": "Gestionnaire de tâches",
+      "settingsApp": "Réglages",
+      "mediaPlayPause": "Lecture ou pause",
+      "mediaNext": "Piste suivante",
+      "mediaNextMouse": "Piste suivante (bouton de souris)",
+      "mediaPrevious": "Piste précédente",
+      "mediaPreviousMouse": "Piste précédente (bouton de souris)",
+      "volumeUp": "Monter le volume",
+      "volumeDown": "Baisser le volume",
+      "volumeMute": "Couper le son",
+      "micMute": "Couper le micro",
+      "colorPicker": "Copier une couleur de l'écran",
+      "workspaceFocus": "Aller à un espace",
+      "workspaceFocusKeypad": "Aller à un espace (pavé numérique)",
+      "workspaceSend": "Envoyer la fenêtre vers un espace",
+      "workspaceSendKeypad": "Envoyer la fenêtre vers un espace (pavé numérique)",
+      "short": {
+        "windowClose": "Fermer",
+        "windowFullscreen": "Plein écran",
+        "windowMaximize": "Agrandir",
+        "workspaceFocus": "Changer de bureau",
+        "workspaceSend": "Envoyer sur un bureau"
+      }
+    },
+    "windowModes": {
+      "name": "Modes de fenêtres",
+      "sections": {
+        "general": "Fenêtres du bureau",
+        "perWorkspace": "Par bureau",
+        "apps": "Applis toujours flottantes"
+      },
+      "mode": {
+        "label": "Disposition",
+        "description": "Mosaïque, défilant ou flottant, partout.",
+        "options": {
+          "tiling": "Mosaïque",
+          "scrolling": "Défilant",
+          "floating": "Flottant"
+        }
+      },
+      "peek": {
+        "label": "Aperçu des fenêtres voisines",
+        "description": "Largeur visible des fenêtres de chaque côté."
+      },
+      "note": {
+        "floated": "Vos fenêtres flottantes restent flottantes.",
+        "follow": "Un bureau absent suit le choix ci-dessus.",
+        "applied": "Les fenêtres ouvertes suivent, sans redémarrer."
+      },
+      "workspaces": {
+        "add": "Ajouter un bureau",
+        "options": {
+          "tiling": "Bureaux en mosaïque",
+          "scrolling": "Bureaux défilants",
+          "floating": "Bureaux flottants"
+        }
+      },
+      "floatingApps": {
+        "description": "Identifiant de l'appli, ex. pavucontrol.",
+        "add": "Ajouter une appli"
+      }
+    }
+  }
+}

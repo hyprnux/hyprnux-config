@@ -1,0 +1,16 @@
+# Pauses Hyprland's config autoreload in every running session before pacman changes a file the
+# Hyprnux base config loads; 90-hyprnux-hyprland-reload-guard-resume.hook resumes it.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/hyprnux/hyprland/*
+Target = usr/share/hyprnux/hyprland.d/*
+Target = etc/hyprnux/hyprland.d/*
+Target = etc/xdg/hypr/*
+
+[Action]
+Description = Pausing Hyprland config autoreload in running sessions...
+When = PreTransaction
+Exec = /usr/lib/hyprnux/hyprnux-hyprland-reload-guard pause

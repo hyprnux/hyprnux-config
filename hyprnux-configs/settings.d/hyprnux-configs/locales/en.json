@@ -1,0 +1,119 @@
+{
+  "configs": {
+    "shortcuts": {
+      "windowClose": "Close",
+      "closeHint": "Remind how to close a window",
+      "windowKill": "Force quit (click a window)",
+      "windowFloat": "Float or tile",
+      "windowMaximize": "Maximize",
+      "windowFullscreen": "Fullscreen",
+      "windowFullscreenSpoof": "Fake fullscreen",
+      "windowPin": "Pin",
+      "windowCycleNext": "Next window",
+      "windowCyclePrevious": "Previous window",
+      "windowCenter": "Center",
+      "windowDrag": "Move with the mouse",
+      "windowResizeDrag": "Resize with the mouse",
+      "windowResizeSmall": "Resize to 640x480",
+      "focusLeft": "Focus left",
+      "focusRight": "Focus right",
+      "focusUp": "Focus up",
+      "focusDown": "Focus down",
+      "windowMoveLeft": "Move left",
+      "windowMoveRight": "Move right",
+      "windowMoveUp": "Move up",
+      "windowMoveDown": "Move down",
+      "splitShrink": "Shrink the split",
+      "splitGrow": "Grow the split",
+      "windowColumnWidth": "Change the column width",
+      "moveToPreviousWorkspace": "Send to workspace left",
+      "moveToNextWorkspace": "Send to workspace right",
+      "moveToScratchpad": "Send to scratchpad",
+      "workspacePrevious": "Focus left",
+      "workspaceNext": "Focus right",
+      "workspacePreviousOpen": "Focus the previous one on this monitor",
+      "workspaceNextOpen": "Focus the next one on this monitor",
+      "workspacePreviousNumber": "Focus the previous number",
+      "workspaceNextNumber": "Focus the next number",
+      "workspaceJumpLeft": "Jump 5 to the left",
+      "workspaceJumpRight": "Jump 5 to the right",
+      "scratchpadToggle": "Show or hide the scratchpad",
+      "brightnessUp": "Brightness up",
+      "brightnessDown": "Brightness down",
+      "recordRegion": "Record a region",
+      "recordScreen": "Record the screen",
+      "recordScreenSound": "Record the screen with sound",
+      "suspend": "Sleep",
+      "powerOff": "Shut down",
+      "powerMenu": "Power menu",
+      "terminal": "Terminal",
+      "fileManager": "File manager",
+      "browser": "Browser",
+      "codeEditor": "Code editor",
+      "officeSoftware": "Office suite",
+      "textEditor": "Text editor",
+      "volumeMixer": "Volume mixer",
+      "taskManager": "Task manager",
+      "settingsApp": "Settings",
+      "mediaPlayPause": "Play or pause",
+      "mediaNext": "Next track",
+      "mediaNextMouse": "Next track (mouse button)",
+      "mediaPrevious": "Previous track",
+      "mediaPreviousMouse": "Previous track (mouse button)",
+      "volumeUp": "Volume up",
+      "volumeDown": "Volume down",
+      "volumeMute": "Mute the sound",
+      "micMute": "Mute the microphone",
+      "colorPicker": "Copy a color from the screen",
+      "workspaceFocus": "Go to a workspace",
+      "workspaceFocusKeypad": "Go to a workspace (keypad)",
+      "workspaceSend": "Send the window to a workspace",
+      "workspaceSendKeypad": "Send the window to a workspace (keypad)",
+      "short": {
+        "windowClose": "Close",
+        "windowFullscreen": "Full screen",
+        "windowMaximize": "Maximize",
+        "workspaceFocus": "Switch desktop",
+        "workspaceSend": "Move to a desktop"
+      }
+    },
+    "windowModes": {
+      "name": "Window modes",
+      "sections": {
+        "general": "Windows on the desktop",
+        "perWorkspace": "Per workspace",
+        "apps": "Apps that always float"
+      },
+      "mode": {
+        "label": "Layout",
+        "description": "Tiled, scrolling or floating, everywhere.",
+        "options": {
+          "tiling": "Tiled",
+          "scrolling": "Scrolling",
+          "floating": "Floating"
+        }
+      },
+      "peek": {
+        "label": "Neighboring windows preview",
+        "description": "Visible width of the windows on each side."
+      },
+      "note": {
+        "floated": "Windows you floated yourself stay floating.",
+        "follow": "A workspace not listed follows the layout above.",
+        "applied": "Open windows follow the change, no restart."
+      },
+      "workspaces": {
+        "add": "Add a workspace",
+        "options": {
+          "tiling": "Tiled workspaces",
+          "scrolling": "Scrolling workspaces",
+          "floating": "Floating workspaces"
+        }
+      },
+      "floatingApps": {
+        "description": "App ID, such as pavucontrol.",
+        "add": "Add an app"
+      }
+    }
+  }
+}

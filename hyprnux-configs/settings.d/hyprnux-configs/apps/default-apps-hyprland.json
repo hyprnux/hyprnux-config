@@ -1,0 +1,302 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "default-apps-hyprland",
+  "extends": "default-apps",
+  "store": "hyprland",
+  "sections": [
+    {
+      "into": "system",
+      "after": "desktopSync.targets.terminal",
+      "controls": [
+        {
+          "type": "dropdown",
+          "key": "apps.volumeMixer",
+          "label": "$settings.defaultApps.volumeMixer.label",
+          "info": "$settings.defaultApps.volumeMixer.info",
+          "infoUnnamed": "$settings.defaultApps.volumeMixer.infoNoShortcut",
+          "nameFrom": {
+            "source": "defaultApps",
+            "key": "role.volumeMixer.shortcut"
+          },
+          "default": "auto",
+          "search": true,
+          "optionsFrom": {
+            "source": "defaultApps",
+            "key": "candidates.volumeMixer"
+          },
+          "options": [
+            {
+              "label": "$settings.defaultApps.auto.named",
+              "value": "auto",
+              "pinned": true,
+              "nameFrom": {
+                "source": "defaultApps",
+                "key": "role.volumeMixer.autoName"
+              },
+              "condition": {
+                "source": "defaultApps",
+                "key": "role.volumeMixer.autoState",
+                "eq": "named"
+              }
+            },
+            {
+              "label": "$settings.defaultApps.auto.none",
+              "value": "auto",
+              "pinned": true,
+              "condition": {
+                "source": "defaultApps",
+                "key": "role.volumeMixer.autoState",
+                "eq": "none"
+              }
+            },
+            {
+              "label": "$settings.defaultApps.auto.plain",
+              "value": "auto",
+              "pinned": true,
+              "condition": {
+                "all": [
+                  {
+                    "source": "defaultApps",
+                    "key": "role.volumeMixer.autoState",
+                    "ne": "named"
+                  },
+                  {
+                    "source": "defaultApps",
+                    "key": "role.volumeMixer.autoState",
+                    "ne": "none"
+                  }
+                ]
+              }
+            }
+          ],
+          "condition": {
+            "present": {
+              "hyprnuxBase": true
+            }
+          }
+        },
+        {
+          "type": "info",
+          "label": "$settings.defaultApps.command",
+          "advanced": true,
+          "source": "defaultApps",
+          "key": "role.volumeMixer.command",
+          "condition": {
+            "all": [
+              {
+                "source": "defaultApps",
+                "key": "role.volumeMixer.command",
+                "ne": ""
+              },
+              {
+                "present": {
+                  "hyprnuxBase": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "variant": "warning",
+          "source": "defaultApps",
+          "key": "role.volumeMixer.problem",
+          "options": [
+            {
+              "value": "unsupportedCommand",
+              "label": "$settings.defaultApps.problem.unsupportedCommand"
+            },
+            {
+              "value": "notFound",
+              "label": "$settings.defaultApps.problem.notFound"
+            },
+            {
+              "value": "notEligible",
+              "label": "$settings.defaultApps.problem.notEligible"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.defaultApps.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.defaultApps.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.defaultApps.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.defaultApps.problem.reloadFailed"
+            },
+            {
+              "value": "needsHyprnuxHyprland",
+              "label": "$settings.hyprlandUtility.needed"
+            }
+          ],
+          "condition": {
+            "all": [
+              {
+                "source": "defaultApps",
+                "key": "role.volumeMixer.problem",
+                "ne": ""
+              },
+              {
+                "present": {
+                  "hyprnuxBase": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "apps.taskManager",
+          "label": "$settings.defaultApps.taskManager.label",
+          "info": "$settings.defaultApps.taskManager.info",
+          "infoUnnamed": "$settings.defaultApps.taskManager.infoNoShortcut",
+          "nameFrom": {
+            "source": "defaultApps",
+            "key": "role.taskManager.shortcut"
+          },
+          "default": "auto",
+          "search": true,
+          "optionsFrom": {
+            "source": "defaultApps",
+            "key": "candidates.taskManager"
+          },
+          "options": [
+            {
+              "label": "$settings.defaultApps.auto.named",
+              "value": "auto",
+              "pinned": true,
+              "nameFrom": {
+                "source": "defaultApps",
+                "key": "role.taskManager.autoName"
+              },
+              "condition": {
+                "source": "defaultApps",
+                "key": "role.taskManager.autoState",
+                "eq": "named"
+              }
+            },
+            {
+              "label": "$settings.defaultApps.auto.none",
+              "value": "auto",
+              "pinned": true,
+              "condition": {
+                "source": "defaultApps",
+                "key": "role.taskManager.autoState",
+                "eq": "none"
+              }
+            },
+            {
+              "label": "$settings.defaultApps.auto.plain",
+              "value": "auto",
+              "pinned": true,
+              "condition": {
+                "all": [
+                  {
+                    "source": "defaultApps",
+                    "key": "role.taskManager.autoState",
+                    "ne": "named"
+                  },
+                  {
+                    "source": "defaultApps",
+                    "key": "role.taskManager.autoState",
+                    "ne": "none"
+                  }
+                ]
+              }
+            }
+          ],
+          "condition": {
+            "present": {
+              "hyprnuxBase": true
+            }
+          }
+        },
+        {
+          "type": "info",
+          "label": "$settings.defaultApps.command",
+          "advanced": true,
+          "source": "defaultApps",
+          "key": "role.taskManager.command",
+          "condition": {
+            "all": [
+              {
+                "source": "defaultApps",
+                "key": "role.taskManager.command",
+                "ne": ""
+              },
+              {
+                "present": {
+                  "hyprnuxBase": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "variant": "warning",
+          "source": "defaultApps",
+          "key": "role.taskManager.problem",
+          "options": [
+            {
+              "value": "unsupportedCommand",
+              "label": "$settings.defaultApps.problem.unsupportedCommand"
+            },
+            {
+              "value": "notFound",
+              "label": "$settings.defaultApps.problem.notFound"
+            },
+            {
+              "value": "notEligible",
+              "label": "$settings.defaultApps.problem.notEligible"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.defaultApps.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.defaultApps.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.defaultApps.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.defaultApps.problem.reloadFailed"
+            },
+            {
+              "value": "needsHyprnuxHyprland",
+              "label": "$settings.hyprlandUtility.needed"
+            }
+          ],
+          "condition": {
+            "all": [
+              {
+                "source": "defaultApps",
+                "key": "role.taskManager.problem",
+                "ne": ""
+              },
+              {
+                "present": {
+                  "hyprnuxBase": true
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

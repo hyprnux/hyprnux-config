@@ -1,0 +1,16 @@
+# Hyprnux: tells the user that a background unit failed for good (OnFailure=hyprnux-service-failed@%n.service).
+# The text is SUMMARY and BODY; a drop-in for one instance (hyprnux-service-failed@<unit>.service.d/)
+# gives that unit its own words.
+[Unit]
+Description=Tell that %i failed and will not restart
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+Environment="SUMMARY=A background service stopped" "BODY=%i failed and will not restart."
+# The shell owns org.freedesktop.Notifications and claims it only once loaded; nothing else can take it,
+# so a notice sent earlier is lost. Wait for the name (the "-" lets a timeout still send), without
+# --activate so no other daemon is started. No TimeoutStartSec: a oneshot has none by default, and one
+# would kill the unit before notify-send runs.
+ExecStartPre=-/usr/bin/gdbus wait --session --timeout 120 org.freedesktop.Notifications
+ExecStart=/usr/bin/notify-send --urgency=critical --app-name=Hyprnux ${SUMMARY} ${BODY}

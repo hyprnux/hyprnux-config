@@ -1,0 +1,340 @@
+{
+  "id": "keyboard-shortcuts",
+  "name": "$settings.shortcuts.name",
+  "icon": "keyboard",
+  "category": "Hardware",
+  "order": 130,
+  "group": "$settings.keyboard.group",
+  "groupIcon": "keyboard",
+  "configPath": null,
+  "condition": { "present": { "compositor": "hyprland" } },
+  "sections": [
+    {
+      "title": "",
+      "controls": [
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.shortcuts.notLoaded",
+          "condition": {
+            "source": "keybinds",
+            "key": "status",
+            "eq": "notLoaded"
+          }
+        },
+        {
+          "type": "info",
+          "label": "$settings.shortcuts.setup.label",
+          "value": "$settings.shortcuts.setup.value",
+          "condition": { "source": "keybinds", "key": "status", "eq": "notLoaded" }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.shortcuts.stale",
+          "condition": {
+            "source": "keybinds",
+            "key": "status",
+            "eq": "stale"
+          }
+        },
+        {
+          "type": "list",
+          "source": "keybinds",
+          "key": "shortcuts",
+          "label": "$settings.shortcuts.list.label",
+          "description": "$settings.shortcuts.list.description",
+          "filter": {
+            "placeholder": "$settings.shortcuts.filter",
+            "keys": {
+              "label": "$settings.shortcuts.keySearch.button",
+              "placeholder": "$settings.shortcuts.keySearch.recording",
+              "noneText": "$settings.shortcuts.keySearch.none",
+              "bareKeyText": "$settings.keybinds.needsModifier"
+            }
+          },
+          "groups": [
+            {
+              "id": "yours",
+              "where": {
+                "group": "yours"
+              },
+              "title": "$settings.shortcuts.groups.yours"
+            },
+            {
+              "id": "app",
+              "where": {
+                "category": "app"
+              },
+              "title": "$settings.shortcuts.categories.app"
+            },
+            {
+              "id": "capture",
+              "where": {
+                "category": "capture"
+              },
+              "title": "$settings.shortcuts.categories.capture"
+            },
+            {
+              "id": "media",
+              "where": {
+                "category": "media"
+              },
+              "title": "$settings.shortcuts.categories.media"
+            },
+            {
+              "id": "window",
+              "where": {
+                "category": "window"
+              },
+              "title": "$settings.shortcuts.categories.window"
+            },
+            {
+              "id": "workspace",
+              "where": {
+                "category": "workspace"
+              },
+              "title": "$settings.shortcuts.categories.workspace"
+            },
+            {
+              "id": "families",
+              "attach": "previous",
+              "where": {
+                "kind": "family"
+              },
+              "title": "$settings.shortcuts.groups.families",
+              "tag": "$settings.shortcuts.tags.outside"
+            },
+            {
+              "id": "group",
+              "where": {
+                "category": "group"
+              },
+              "title": "$settings.shortcuts.categories.group"
+            },
+            {
+              "id": "monitor",
+              "where": {
+                "category": "monitor"
+              },
+              "title": "$settings.shortcuts.categories.monitor"
+            },
+            {
+              "id": "screen",
+              "where": {
+                "category": "screen"
+              },
+              "title": "$settings.shortcuts.categories.screen"
+            },
+            {
+              "id": "session",
+              "where": {
+                "category": "session"
+              },
+              "title": "$settings.shortcuts.categories.session"
+            },
+            {
+              "id": "shell",
+              "where": {
+                "category": "shell"
+              },
+              "title": "$settings.shortcuts.categories.shell"
+            },
+            {
+              "id": "utilities",
+              "where": {
+                "category": "utilities"
+              },
+              "title": "$settings.shortcuts.categories.utilities"
+            },
+            {
+              "id": "other",
+              "where": {},
+              "title": "$settings.shortcuts.categories.other"
+            }
+          ],
+          "index": {
+            "presentation": "rows"
+          },
+          "attention": {
+            "action": "sharedKeys",
+            "headerText": "$settings.shortcuts.attention.usedTwice",
+            "searchFacet": "sharedCombo",
+            "searchLabel": "$settings.shortcuts.attention.showBoth"
+          },
+          "itemTag": {
+            "facet": "group",
+            "tags": {
+              "config": "$settings.shortcuts.tags.outside"
+            }
+          },
+          "itemShortcut": { "action": "setKeys", "placeholder": "$settings.shortcuts.typeKeys" },
+          "itemToggle": {
+            "action": "enabled",
+            "confirmWhen": "offStopsOthers",
+            "confirm": {
+              "title": "$settings.shortcuts.confirmOff.title",
+              "body": "$settings.shortcuts.confirmOff.body",
+              "confirmLabel": "$settings.shortcuts.confirmOff.confirm"
+            }
+          },
+          "itemActions": [
+            { "id": "clear", "label": "$settings.shortcuts.clear" },
+            { "id": "reset", "label": "$settings.shortcuts.reset", "style": "icon", "icon": "arrow-counter-clockwise" },
+            { "id": "details", "label": "$settings.shortcuts.edit", "style": "icon", "icon": "caret-right" }
+          ],
+          "footer": [
+            { "label": "$settings.shortcuts.add", "action": "add", "icon": "plus" }
+          ],
+          "forms": {
+            "add": {
+              "submitLabel": "$settings.shortcuts.form.submit",
+              "controls": [
+                {
+                  "type": "segmented",
+                  "key": "kind",
+                  "label": "$settings.shortcuts.form.kind",
+                  "default": "app",
+                  "options": [
+                    { "label": "$settings.shortcuts.form.kindApp", "value": "app" },
+                    { "label": "$settings.shortcuts.form.kindCommand", "value": "command" },
+                    { "label": "$settings.shortcuts.form.kindAction", "value": "action" }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "app",
+                  "label": "$settings.shortcuts.form.app",
+                  "required": true,
+                  "optionsFrom": { "source": "apps", "key": "desktop" },
+                  "search": true,
+                  "condition": { "key": "kind", "eq": "app" }
+                },
+                {
+                  "type": "text",
+                  "key": "command",
+                  "label": "$settings.shortcuts.form.command",
+                  "required": true,
+                  "placeholder": "$settings.shortcuts.form.commandPlaceholder",
+                  "browse": "file:*",
+                  "condition": { "key": "kind", "eq": "command" }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "action",
+                  "label": "$settings.shortcuts.form.action",
+                  "required": true,
+                  "optionsFrom": { "source": "keybinds", "key": "actions" },
+                  "search": true,
+                  "condition": { "key": "kind", "eq": "action" }
+                },
+                {
+                  "type": "keybind",
+                  "key": "keys",
+                  "label": "$settings.shortcuts.form.keys",
+                  "required": true,
+                  "placeholder": "$settings.shortcuts.typeKeys"
+                },
+                {
+                  "type": "text",
+                  "key": "name",
+                  "label": "$settings.shortcuts.form.name",
+                  "advanced": true,
+                  "placeholder": "$settings.shortcuts.form.namePlaceholder"
+                }
+              ]
+            }
+          },
+          "detailSections": [
+            {
+              "title": "",
+              "controls": [
+                { "type": "text", "key": "name", "label": "$settings.shortcuts.form.name" },
+                {
+                  "type": "keybind",
+                  "key": "keys",
+                  "label": "$settings.shortcuts.form.keys",
+                  "placeholder": "$settings.shortcuts.typeKeys"
+                },
+                {
+                  "type": "segmented",
+                  "key": "kind",
+                  "label": "$settings.shortcuts.form.kind",
+                  "options": [
+                    { "label": "$settings.shortcuts.form.kindApp", "value": "app" },
+                    { "label": "$settings.shortcuts.form.kindCommand", "value": "command" },
+                    { "label": "$settings.shortcuts.form.kindAction", "value": "action" }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "app",
+                  "label": "$settings.shortcuts.form.app",
+                  "optionsFrom": { "source": "apps", "key": "desktop" },
+                  "search": true,
+                  "condition": { "key": "kind", "eq": "app" }
+                },
+                {
+                  "type": "text",
+                  "key": "command",
+                  "label": "$settings.shortcuts.form.command",
+                  "browse": "file:*",
+                  "condition": { "key": "kind", "eq": "command" }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "action",
+                  "label": "$settings.shortcuts.form.action",
+                  "optionsFrom": { "source": "keybinds", "key": "actions" },
+                  "search": true,
+                  "condition": { "key": "kind", "eq": "action" }
+                }
+              ]
+            }
+          ],
+          "detailActions": [
+            {
+              "id": "delete",
+              "label": "$settings.shortcuts.delete.button",
+              "style": "destructive",
+              "confirm": {
+                "title": "$settings.shortcuts.delete.title",
+                "body": "$settings.shortcuts.delete.body",
+                "confirmLabel": "$settings.shortcuts.delete.confirm"
+              }
+            }
+          ],
+          "emptyText": "$settings.shortcuts.empty",
+          "loadingText": "$settings.shortcuts.loading"
+        }
+      ]
+    },
+    {
+      "title": "$settings.shortcuts.sections.other",
+      "advanced": true,
+      "controls": [
+        {
+          "type": "list",
+          "source": "keybinds",
+          "key": "shortcuts.other",
+          "label": "$settings.shortcuts.sections.other",
+          "description": "$settings.shortcuts.other.description",
+          "filter": { "scope": "shortcuts" },
+          "itemToggle": {
+            "action": "enabled",
+            "confirmWhen": "offStopsOthers",
+            "confirm": {
+              "title": "$settings.shortcuts.confirmOff.title",
+              "body": "$settings.shortcuts.confirmOff.body",
+              "confirmLabel": "$settings.shortcuts.confirmOff.confirm"
+            }
+          },
+          "emptyText": "$settings.shortcuts.empty",
+          "loadingText": "$settings.shortcuts.loading"
+        }
+      ]
+    }
+  ]
+}

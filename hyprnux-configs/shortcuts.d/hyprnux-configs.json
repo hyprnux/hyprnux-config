@@ -1,0 +1,599 @@
+{
+  "source": "hyprnux-configs",
+  "actions": [
+    {
+      "id": "windowClose",
+      "label": "$configs.shortcuts.windowClose",
+      "shortLabel": "$configs.shortcuts.short.windowClose",
+      "description": "Window: Close",
+      "icon": "x-square",
+      "essential": true,
+      "dispatch": { "fn": "window.close" },
+      "defaults": ["SUPER + Q"]
+    },
+    {
+      "id": "closeHint",
+      "label": "$configs.shortcuts.closeHint",
+      "description": "Window: Remind how to close a window",
+      "icon": "info",
+      "dispatch": { "fn": "exec_cmd", "args": "notify-send \"Wrong close keybind\" \"Super+Q to close. Use Alt+F4 for Windows VMs\" -a Hyprland" },
+      "flags": ["non_consuming"],
+      "defaults": ["ALT + F4"]
+    },
+    {
+      "id": "windowKill",
+      "label": "$configs.shortcuts.windowKill",
+      "description": "Window: Force quit (click a window)",
+      "icon": "x-circle",
+      "dispatch": { "fn": "exec_cmd", "args": "hyprctl kill" },
+      "defaults": ["SUPER + SHIFT + ALT + Q"]
+    },
+    {
+      "id": "windowFloat",
+      "label": "$configs.shortcuts.windowFloat",
+      "description": "Window: Float or tile",
+      "icon": "stack",
+      "dispatch": { "fn": "window.float", "args": { "action": "toggle" } },
+      "defaults": ["SUPER + ALT + Space"]
+    },
+    {
+      "id": "windowMaximize",
+      "label": "$configs.shortcuts.windowMaximize",
+      "shortLabel": "$configs.shortcuts.short.windowMaximize",
+      "description": "Window: Maximize",
+      "icon": "arrows-out",
+      "essential": true,
+      "dispatch": { "fn": "window.fullscreen", "args": { "mode": "maximized", "action": "toggle" } },
+      "defaults": ["SUPER + D"]
+    },
+    {
+      "id": "windowFullscreen",
+      "label": "$configs.shortcuts.windowFullscreen",
+      "shortLabel": "$configs.shortcuts.short.windowFullscreen",
+      "description": "Window: Fullscreen",
+      "icon": "corners-out",
+      "essential": true,
+      "dispatch": { "fn": "window.fullscreen", "args": { "mode": "fullscreen", "action": "toggle" } },
+      "defaults": ["SUPER + F"]
+    },
+    {
+      "id": "windowFullscreenSpoof",
+      "label": "$configs.shortcuts.windowFullscreenSpoof",
+      "description": "Window: Fake fullscreen",
+      "icon": "frame-corners",
+      "dispatch": { "fn": "window.fullscreen_state", "args": { "internal": 0, "client": 3, "action": "toggle" } },
+      "defaults": ["SUPER + ALT + F"]
+    },
+    {
+      "id": "windowPin",
+      "label": "$configs.shortcuts.windowPin",
+      "description": "Window: Pin",
+      "icon": "push-pin",
+      "dispatch": { "fn": "window.pin" },
+      "defaults": ["SUPER + P"]
+    },
+    {
+      "id": "windowCycleNext",
+      "label": "$configs.shortcuts.windowCycleNext",
+      "description": "Window: Next window",
+      "icon": "arrows-clockwise",
+      "dispatch": { "fn": "window.cycle_next" },
+      "defaults": ["ALT + Tab"]
+    },
+    {
+      "id": "windowCyclePrevious",
+      "label": "$configs.shortcuts.windowCyclePrevious",
+      "description": "Window: Previous window",
+      "icon": "arrows-counter-clockwise",
+      "dispatch": { "fn": "window.cycle_next", "args": { "next": false } },
+      "defaults": ["ALT + SHIFT + Tab"]
+    },
+    {
+      "id": "windowCenter",
+      "label": "$configs.shortcuts.windowCenter",
+      "description": "Window: Center",
+      "icon": "crosshair",
+      "dispatch": { "fn": "window.center" },
+      "defaults": []
+    },
+    {
+      "id": "windowDrag",
+      "label": "$configs.shortcuts.windowDrag",
+      "description": "Window: Move with the mouse",
+      "icon": "hand-grabbing",
+      "dispatch": { "fn": "window.drag" },
+      "defaults": ["SUPER + mouse:272", "SUPER + mouse:274"]
+    },
+    {
+      "id": "windowResizeDrag",
+      "label": "$configs.shortcuts.windowResizeDrag",
+      "description": "Window: Resize with the mouse",
+      "icon": "arrows-out-simple",
+      "dispatch": { "fn": "window.resize" },
+      "defaults": ["SUPER + mouse:273"]
+    },
+    {
+      "id": "windowResizeSmall",
+      "label": "$configs.shortcuts.windowResizeSmall",
+      "description": "Window: Resize to 640x480",
+      "icon": "resize",
+      "dispatch": { "fn": "window.resize", "args": { "x": 640, "y": 480 } },
+      "defaults": ["CTRL + SUPER + code:51"]
+    },
+    {
+      "id": "focusLeft",
+      "label": "$configs.shortcuts.focusLeft",
+      "description": "Window: Focus left",
+      "icon": "arrow-left",
+      "dispatch": { "fn": "focus", "args": { "direction": "l" } },
+      "defaults": ["SUPER + Left"]
+    },
+    {
+      "id": "focusRight",
+      "label": "$configs.shortcuts.focusRight",
+      "description": "Window: Focus right",
+      "icon": "arrow-right",
+      "dispatch": { "fn": "focus", "args": { "direction": "r" } },
+      "defaults": ["SUPER + Right"]
+    },
+    {
+      "id": "focusUp",
+      "label": "$configs.shortcuts.focusUp",
+      "description": "Window: Focus up",
+      "icon": "arrow-up",
+      "dispatch": { "fn": "focus", "args": { "direction": "u" } },
+      "defaults": ["SUPER + Up"]
+    },
+    {
+      "id": "focusDown",
+      "label": "$configs.shortcuts.focusDown",
+      "description": "Window: Focus down",
+      "icon": "arrow-down",
+      "dispatch": { "fn": "focus", "args": { "direction": "d" } },
+      "defaults": ["SUPER + Down"]
+    },
+    {
+      "id": "windowMoveLeft",
+      "label": "$configs.shortcuts.windowMoveLeft",
+      "description": "Window: Move left",
+      "icon": "arrow-fat-left",
+      "dispatch": { "fn": "window.move", "args": { "direction": "l" } },
+      "defaults": ["SUPER + SHIFT + Left"]
+    },
+    {
+      "id": "windowMoveRight",
+      "label": "$configs.shortcuts.windowMoveRight",
+      "description": "Window: Move right",
+      "icon": "arrow-fat-right",
+      "dispatch": { "fn": "window.move", "args": { "direction": "r" } },
+      "defaults": ["SUPER + SHIFT + Right"]
+    },
+    {
+      "id": "windowMoveUp",
+      "label": "$configs.shortcuts.windowMoveUp",
+      "description": "Window: Move up",
+      "icon": "arrow-fat-up",
+      "dispatch": { "fn": "window.move", "args": { "direction": "u" } },
+      "defaults": ["SUPER + SHIFT + Up"]
+    },
+    {
+      "id": "windowMoveDown",
+      "label": "$configs.shortcuts.windowMoveDown",
+      "description": "Window: Move down",
+      "icon": "arrow-fat-down",
+      "dispatch": { "fn": "window.move", "args": { "direction": "d" } },
+      "defaults": ["SUPER + SHIFT + Down"]
+    },
+    {
+      "id": "splitShrink",
+      "label": "$configs.shortcuts.splitShrink",
+      "description": "Window: Shrink the split",
+      "icon": "arrows-in-line-horizontal",
+      "dispatch": { "fn": "layout", "args": "splitratio -0.1" },
+      "flags": ["repeating"],
+      "defaults": ["SUPER + ALT + code:20"]
+    },
+    {
+      "id": "splitGrow",
+      "label": "$configs.shortcuts.splitGrow",
+      "description": "Window: Grow the split",
+      "icon": "arrows-out-line-horizontal",
+      "dispatch": { "fn": "layout", "args": "splitratio +0.1" },
+      "flags": ["repeating"],
+      "defaults": ["SUPER + ALT + code:21"]
+    },
+    {
+      "id": "windowColumnWidth",
+      "label": "$configs.shortcuts.windowColumnWidth",
+      "description": "Window: Change the column width",
+      "icon": "arrows-left-right",
+      "dispatch": { "fn": "layout", "args": "colresize +conf" },
+      "defaults": ["SUPER + R"]
+    },
+    {
+      "id": "moveToPreviousWorkspace",
+      "label": "$configs.shortcuts.moveToPreviousWorkspace",
+      "description": "Window: Send to workspace left",
+      "icon": "arrow-bend-up-left",
+      "dispatch": { "fn": "window.move", "args": { "workspace": "r-1" } },
+      "defaults": ["SUPER + SHIFT + Page_Up", "SUPER + ALT + Page_Up", "CTRL + SUPER + SHIFT + Left",
+        "SUPER + SHIFT + mouse_down", "SUPER + ALT + mouse_down"]
+    },
+    {
+      "id": "moveToNextWorkspace",
+      "label": "$configs.shortcuts.moveToNextWorkspace",
+      "description": "Window: Send to workspace right",
+      "icon": "arrow-bend-up-right",
+      "dispatch": { "fn": "window.move", "args": { "workspace": "r+1" } },
+      "defaults": ["SUPER + SHIFT + Page_Down", "SUPER + ALT + Page_Down", "CTRL + SUPER + SHIFT + Right",
+        "SUPER + SHIFT + mouse_up", "SUPER + ALT + mouse_up"]
+    },
+    {
+      "id": "moveToScratchpad",
+      "label": "$configs.shortcuts.moveToScratchpad",
+      "description": "Window: Send to scratchpad",
+      "icon": "tray-arrow-down",
+      "dispatch": { "fn": "window.move", "args": { "workspace": "special:special", "follow": false } },
+      "defaults": ["SUPER + ALT + S"]
+    },
+    {
+      "id": "workspacePrevious",
+      "label": "$configs.shortcuts.workspacePrevious",
+      "description": "Workspace: Focus left",
+      "icon": "caret-left",
+      "dispatch": { "fn": "focus", "args": { "workspace": "r-1" } },
+      "defaults": ["CTRL + SUPER + Left", "SUPER + Page_Up", "CTRL + SUPER + Page_Up", "CTRL + SUPER + mouse_down"]
+    },
+    {
+      "id": "workspaceNext",
+      "label": "$configs.shortcuts.workspaceNext",
+      "description": "Workspace: Focus right",
+      "icon": "caret-right",
+      "dispatch": { "fn": "focus", "args": { "workspace": "r+1" } },
+      "defaults": ["CTRL + SUPER + Right", "SUPER + Page_Down", "CTRL + SUPER + Page_Down", "CTRL + SUPER + mouse_up"]
+    },
+    {
+      "id": "workspacePreviousOpen",
+      "label": "$configs.shortcuts.workspacePreviousOpen",
+      "description": "Workspace: Focus the previous one on this monitor",
+      "icon": "caret-circle-left",
+      "dispatch": { "fn": "focus", "args": { "workspace": "m-1" } },
+      "defaults": ["CTRL + SUPER + ALT + Left"]
+    },
+    {
+      "id": "workspaceNextOpen",
+      "label": "$configs.shortcuts.workspaceNextOpen",
+      "description": "Workspace: Focus the next one on this monitor",
+      "icon": "caret-circle-right",
+      "dispatch": { "fn": "focus", "args": { "workspace": "m+1" } },
+      "defaults": ["CTRL + SUPER + ALT + Right"]
+    },
+    {
+      "id": "workspacePreviousNumber",
+      "label": "$configs.shortcuts.workspacePreviousNumber",
+      "description": "Workspace: Focus the previous number",
+      "icon": "caret-double-left",
+      "dispatch": { "fn": "focus", "args": { "workspace": "-1" } },
+      "defaults": ["CTRL + SUPER + code:34", "SUPER + mouse_down"]
+    },
+    {
+      "id": "workspaceNextNumber",
+      "label": "$configs.shortcuts.workspaceNextNumber",
+      "description": "Workspace: Focus the next number",
+      "icon": "caret-double-right",
+      "dispatch": { "fn": "focus", "args": { "workspace": "+1" } },
+      "defaults": ["CTRL + SUPER + code:35", "SUPER + mouse_up"]
+    },
+    {
+      "id": "workspaceJumpLeft",
+      "label": "$configs.shortcuts.workspaceJumpLeft",
+      "description": "Workspace: Jump 5 to the left",
+      "icon": "rewind",
+      "dispatch": { "fn": "focus", "args": { "workspace": "r-5" } },
+      "defaults": ["CTRL + SUPER + Up"]
+    },
+    {
+      "id": "workspaceJumpRight",
+      "label": "$configs.shortcuts.workspaceJumpRight",
+      "description": "Workspace: Jump 5 to the right",
+      "icon": "fast-forward",
+      "dispatch": { "fn": "focus", "args": { "workspace": "r+5" } },
+      "defaults": ["CTRL + SUPER + Down"]
+    },
+    {
+      "id": "scratchpadToggle",
+      "label": "$configs.shortcuts.scratchpadToggle",
+      "description": "Workspace: Show or hide the scratchpad",
+      "icon": "tray",
+      "dispatch": { "fn": "workspace.toggle_special", "args": "special" },
+      "defaults": ["SUPER + S", "CTRL + SUPER + S", "SUPER + mouse:275"]
+    },
+    {
+      "id": "brightnessUp",
+      "label": "$configs.shortcuts.brightnessUp",
+      "description": "Screen: Brightness up",
+      "icon": "sun",
+      "dispatch": { "fn": "exec_cmd", "args": "/usr/share/hyprnux/hyprland/scripts/brightness.sh 5%+" },
+      "flags": ["locked", "repeating"],
+      "defaults": ["XF86MonBrightnessUp"]
+    },
+    {
+      "id": "brightnessDown",
+      "label": "$configs.shortcuts.brightnessDown",
+      "description": "Screen: Brightness down",
+      "icon": "sun-dim",
+      "dispatch": { "fn": "exec_cmd", "args": "/usr/share/hyprnux/hyprland/scripts/brightness.sh 5%-" },
+      "flags": ["locked", "repeating"],
+      "defaults": ["XF86MonBrightnessDown"]
+    },
+    {
+      "id": "recordRegion",
+      "label": "$configs.shortcuts.recordRegion",
+      "description": "Capture: Record a region",
+      "icon": "video-camera",
+      "global": "quickshell:recordRegion",
+      "defaults": ["SUPER + SHIFT + R", "SUPER + ALT + R"]
+    },
+    {
+      "id": "recordScreen",
+      "label": "$configs.shortcuts.recordScreen",
+      "description": "Capture: Record the screen",
+      "icon": "record",
+      "global": "quickshell:recordScreen",
+      "defaults": ["CTRL + ALT + R"]
+    },
+    {
+      "id": "recordScreenSound",
+      "label": "$configs.shortcuts.recordScreenSound",
+      "description": "Capture: Record the screen with sound",
+      "icon": "microphone-stage",
+      "global": "quickshell:recordScreenSound",
+      "defaults": ["SUPER + SHIFT + ALT + R"]
+    },
+    {
+      "id": "suspend",
+      "label": "$configs.shortcuts.suspend",
+      "description": "Session: Sleep",
+      "icon": "moon",
+      "dispatch": { "fn": "exec_cmd", "args": "systemctl sleep || loginctl suspend" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + SHIFT + L"]
+    },
+    {
+      "id": "powerOff",
+      "label": "$configs.shortcuts.powerOff",
+      "description": "Session: Shut down",
+      "icon": "power",
+      "dispatch": { "fn": "exec_cmd", "args": "systemctl poweroff || loginctl poweroff" },
+      "defaults": ["CTRL + SHIFT + ALT + SUPER + Delete"]
+    },
+    {
+      "id": "powerMenu",
+      "label": "$configs.shortcuts.powerMenu",
+      "description": "Session: Power menu",
+      "icon": "list",
+      "global": "quickshell:powerMenuToggle",
+      "defaults": ["CTRL + ALT + Delete"]
+    },
+    {
+      "id": "terminal",
+      "label": "$configs.shortcuts.terminal",
+      "description": "App: Terminal",
+      "icon": "terminal-window",
+      "app": "terminal",
+      "defaults": ["SUPER + Return", "SUPER + T", "CTRL + ALT + T"]
+    },
+    {
+      "id": "fileManager",
+      "label": "$configs.shortcuts.fileManager",
+      "description": "App: File manager",
+      "icon": "folder",
+      "app": "fileManager",
+      "defaults": ["SUPER + E"]
+    },
+    {
+      "id": "browser",
+      "label": "$configs.shortcuts.browser",
+      "description": "App: Browser",
+      "icon": "globe",
+      "app": "browser",
+      "defaults": ["SUPER + W"]
+    },
+    {
+      "id": "codeEditor",
+      "label": "$configs.shortcuts.codeEditor",
+      "description": "App: Code editor",
+      "icon": "code",
+      "app": "codeEditor",
+      "defaults": ["SUPER + ALT + C"]
+    },
+    {
+      "id": "officeSoftware",
+      "label": "$configs.shortcuts.officeSoftware",
+      "description": "App: Office suite",
+      "icon": "file-text",
+      "app": "officeSoftware",
+      "defaults": ["CTRL + SUPER + SHIFT + ALT + W"]
+    },
+    {
+      "id": "textEditor",
+      "label": "$configs.shortcuts.textEditor",
+      "description": "App: Text editor",
+      "icon": "note-pencil",
+      "app": "textEditor",
+      "defaults": ["SUPER + X"]
+    },
+    {
+      "id": "volumeMixer",
+      "label": "$configs.shortcuts.volumeMixer",
+      "description": "App: Volume mixer",
+      "icon": "sliders-horizontal",
+      "app": "volumeMixer",
+      "defaults": ["CTRL + SUPER + V"]
+    },
+    {
+      "id": "taskManager",
+      "label": "$configs.shortcuts.taskManager",
+      "description": "App: Task manager",
+      "icon": "chart-line",
+      "app": "taskManager",
+      "defaults": ["CTRL + SHIFT + Escape"]
+    },
+    {
+      "id": "settingsApp",
+      "label": "$configs.shortcuts.settingsApp",
+      "description": "App: Settings",
+      "icon": "gear",
+      "dispatch": { "fn": "exec_cmd", "args": "hyprnux-settings" },
+      "defaults": ["SUPER + I"]
+    },
+    {
+      "id": "mediaPlayPause",
+      "label": "$configs.shortcuts.mediaPlayPause",
+      "description": "Media: Play or pause",
+      "icon": "play-pause",
+      "dispatch": { "fn": "exec_cmd", "args": "playerctl play-pause" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + SHIFT + P", "XF86AudioPlay", "XF86AudioPause"]
+    },
+    {
+      "id": "mediaNext",
+      "label": "$configs.shortcuts.mediaNext",
+      "description": "Media: Next track",
+      "icon": "skip-forward",
+      "dispatch": { "fn": "exec_cmd", "args": "playerctl next || playerctl position `bc <<< \"100 * $(playerctl metadata mpris:length) / 1000000 / 100\"`" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + SHIFT + N", "XF86AudioNext"]
+    },
+    {
+      "id": "mediaNextMouse",
+      "label": "$configs.shortcuts.mediaNextMouse",
+      "description": "Media: Next track (mouse button)",
+      "icon": "skip-forward",
+      "dispatch": { "fn": "exec_cmd", "args": "playerctl next || playerctl position `bc <<< \"100 * $(playerctl metadata mpris:length) / 1000000 / 100\"`" },
+      "defaults": ["SUPER + SHIFT + ALT + mouse:276"]
+    },
+    {
+      "id": "mediaPrevious",
+      "label": "$configs.shortcuts.mediaPrevious",
+      "description": "Media: Previous track",
+      "icon": "skip-back",
+      "dispatch": { "fn": "exec_cmd", "args": "playerctl previous" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + SHIFT + B", "XF86AudioPrev"]
+    },
+    {
+      "id": "mediaPreviousMouse",
+      "label": "$configs.shortcuts.mediaPreviousMouse",
+      "description": "Media: Previous track (mouse button)",
+      "icon": "skip-back",
+      "dispatch": { "fn": "exec_cmd", "args": "playerctl previous" },
+      "defaults": ["SUPER + SHIFT + ALT + mouse:275"]
+    },
+    {
+      "id": "volumeUp",
+      "label": "$configs.shortcuts.volumeUp",
+      "description": "Media: Volume up",
+      "icon": "speaker-high",
+      "dispatch": { "fn": "exec_cmd", "args": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5" },
+      "flags": ["locked", "repeating"],
+      "defaults": ["XF86AudioRaiseVolume"]
+    },
+    {
+      "id": "volumeDown",
+      "label": "$configs.shortcuts.volumeDown",
+      "description": "Media: Volume down",
+      "icon": "speaker-low",
+      "dispatch": { "fn": "exec_cmd", "args": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-" },
+      "flags": ["locked", "repeating"],
+      "defaults": ["XF86AudioLowerVolume"]
+    },
+    {
+      "id": "volumeMute",
+      "label": "$configs.shortcuts.volumeMute",
+      "description": "Media: Mute the sound",
+      "icon": "speaker-slash",
+      "dispatch": { "fn": "exec_cmd", "args": "wpctl set-mute @DEFAULT_SINK@ toggle" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + SHIFT + M", "XF86AudioMute"]
+    },
+    {
+      "id": "micMute",
+      "label": "$configs.shortcuts.micMute",
+      "description": "Media: Mute the microphone",
+      "icon": "microphone-slash",
+      "dispatch": { "fn": "exec_cmd", "args": "wpctl set-mute @DEFAULT_SOURCE@ toggle" },
+      "flags": ["locked"],
+      "defaults": ["SUPER + ALT + M", "ALT + XF86AudioMute", "XF86AudioMicMute"]
+    },
+    {
+      "id": "colorPicker",
+      "label": "$configs.shortcuts.colorPicker",
+      "description": "Utilities: Copy a color from the screen",
+      "icon": "eyedropper",
+      "dispatch": { "fn": "exec_cmd", "args": "hyprpicker -a" },
+      "defaults": ["SUPER + SHIFT + C"]
+    }
+  ],
+  "families": [
+    {
+      "id": "workspaceFocus",
+      "label": "$configs.shortcuts.workspaceFocus",
+      "shortLabel": "$configs.shortcuts.short.workspaceFocus",
+      "description": "Workspace: Go to workspace {n}",
+      "icon": "squares-four",
+      "essential": true,
+      "editable": false,
+      "members": [
+        { "n": 1, "combo": "SUPER + code:10" }, { "n": 2, "combo": "SUPER + code:11" }, { "n": 3, "combo": "SUPER + code:12" },
+        { "n": 4, "combo": "SUPER + code:13" }, { "n": 5, "combo": "SUPER + code:14" }, { "n": 6, "combo": "SUPER + code:15" },
+        { "n": 7, "combo": "SUPER + code:16" }, { "n": 8, "combo": "SUPER + code:17" }, { "n": 9, "combo": "SUPER + code:18" },
+        { "n": 10, "combo": "SUPER + code:19" }
+      ]
+    },
+    {
+      "id": "workspaceFocusKeypad",
+      "label": "$configs.shortcuts.workspaceFocusKeypad",
+      "description": "Workspace: Go to workspace {n} (keypad)",
+      "icon": "squares-four",
+      "editable": false,
+      "members": [
+        { "n": 1, "combo": "SUPER + code:87" }, { "n": 2, "combo": "SUPER + code:88" },
+        { "n": 3, "combo": "SUPER + code:89" }, { "n": 4, "combo": "SUPER + code:83" },
+        { "n": 5, "combo": "SUPER + code:84" }, { "n": 6, "combo": "SUPER + code:85" },
+        { "n": 7, "combo": "SUPER + code:79" }, { "n": 8, "combo": "SUPER + code:80" },
+        { "n": 9, "combo": "SUPER + code:81" }, { "n": 10, "combo": "SUPER + code:90" }
+      ]
+    },
+    {
+      "id": "workspaceSend",
+      "label": "$configs.shortcuts.workspaceSend",
+      "shortLabel": "$configs.shortcuts.short.workspaceSend",
+      "description": "Window: Send to workspace {n}",
+      "icon": "arrow-square-right",
+      "essential": true,
+      "editable": false,
+      "members": [
+        { "n": 1, "combo": "SUPER + ALT + code:10" }, { "n": 2, "combo": "SUPER + ALT + code:11" },
+        { "n": 3, "combo": "SUPER + ALT + code:12" }, { "n": 4, "combo": "SUPER + ALT + code:13" },
+        { "n": 5, "combo": "SUPER + ALT + code:14" }, { "n": 6, "combo": "SUPER + ALT + code:15" },
+        { "n": 7, "combo": "SUPER + ALT + code:16" }, { "n": 8, "combo": "SUPER + ALT + code:17" },
+        { "n": 9, "combo": "SUPER + ALT + code:18" }, { "n": 10, "combo": "SUPER + ALT + code:19" }
+      ]
+    },
+    {
+      "id": "workspaceSendKeypad",
+      "label": "$configs.shortcuts.workspaceSendKeypad",
+      "description": "Window: Send to workspace {n} (keypad)",
+      "icon": "arrow-square-right",
+      "editable": false,
+      "members": [
+        { "n": 1, "combo": "SUPER + ALT + code:87" }, { "n": 2, "combo": "SUPER + ALT + code:88" },
+        { "n": 3, "combo": "SUPER + ALT + code:89" }, { "n": 4, "combo": "SUPER + ALT + code:83" },
+        { "n": 5, "combo": "SUPER + ALT + code:84" }, { "n": 6, "combo": "SUPER + ALT + code:85" },
+        { "n": 7, "combo": "SUPER + ALT + code:79" }, { "n": 8, "combo": "SUPER + ALT + code:80" },
+        { "n": 9, "combo": "SUPER + ALT + code:81" }, { "n": 10, "combo": "SUPER + ALT + code:90" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+ "about": "The command a default app's role may hold in ~/.config/hypr/hyprnux/settings.lua, as cases: `command` is the text, `accepted` whether it is written. A command that is empty, only spaces, or holds a control character (Unicode's, C1 included) is refused and left out, as a role on « Automatic » is. The Settings utility's writer (settings-provider/src/apps/, `SettingsLua::set_app`) and Settings' own rule for what its Default apps page shows (hyprland_settings::command_accepted) both read this file, so the rule lives in one place.",
+ "vectors": [
+  {"accepted": true, "command": "kitty", "name": "one word"},
+  {"accepted": true, "command": "firefox --new-window", "name": "words and an option"},
+  {"accepted": true, "command": "sh -c 'a \"b\" \\ ]] c'", "name": "quotes, a backslash and a long bracket"},
+  {"accepted": true, "command": "app --opt 'it'\\''s' \"q\" \\ ]] [[x]]", "name": "a shell-quoted apostrophe"},
+  {"accepted": true, "command": " kitty ", "name": "spaces around a word"},
+  {"accepted": true, "command": "lecteur « Écran »", "name": "non-ASCII text"},
+  {"accepted": false, "command": "", "name": "empty"},
+  {"accepted": false, "command": "   ", "name": "only spaces"},
+  {"accepted": false, "command": "\t", "name": "only a tab"},
+  {"accepted": false, "command": "a\nb", "name": "a newline"},
+  {"accepted": false, "command": "a\u0000b", "name": "a NUL"},
+  {"accepted": false, "command": "a\u001bb", "name": "an escape"},
+  {"accepted": false, "command": "a\u0085b", "name": "a C1 control"},
+  {"accepted": false, "command": "a\u007fb", "name": "a DEL"}
+ ]
+}

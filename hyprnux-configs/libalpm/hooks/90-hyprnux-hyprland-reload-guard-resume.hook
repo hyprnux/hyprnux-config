@@ -1,0 +1,16 @@
+# Resumes Hyprland's config autoreload and reloads every running session once, after pacman changed
+# a file the Hyprnux base config loads (paused by 10-hyprnux-hyprland-reload-guard-pause.hook).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/hyprnux/hyprland/*
+Target = usr/share/hyprnux/hyprland.d/*
+Target = etc/hyprnux/hyprland.d/*
+Target = etc/xdg/hypr/*
+
+[Action]
+Description = Reloading Hyprland config in running sessions...
+When = PostTransaction
+Exec = /usr/lib/hyprnux/hyprnux-hyprland-reload-guard resume

@@ -1,0 +1,22 @@
+# Hyprnux: the copy of the general desktop mode into the hyprland store (windowModeGeneral), once at
+# the start of the session. hyprnux-window-modes.service makes the same copy, but only after Settings
+# saved the modes (hyprnux-window-modes.path watches changes, never a session's start), so a person
+# who saved them before an update, or never, would have no copy until the next save; the Appearance
+# page's Vertical desktops switch and the gestures' default list read it. Here the utility only
+# copies: no reload of Hyprland, the store written only when its key changes (no observer is woken
+# for nothing), and nothing at all without a window-modes.lua. The "-" is for a machine without
+# hyprnux-hyprland-settings (an optional package): then there is nothing to run and nothing fails.
+# No timer, no sleep: the session target starts it once (hyprnux-session.target.wants/ links it).
+[Unit]
+Description=Copy the desktop mode to Settings' store at the start of the session
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# The utility finds hyprctl in /usr/bin only, never through the session's PATH.
+Environment=PATH=/usr/bin
+ExecStart=-/usr/bin/hyprnux-hyprland-settings window-modes sync-store
+
+[Install]
+WantedBy=hyprnux-session.target

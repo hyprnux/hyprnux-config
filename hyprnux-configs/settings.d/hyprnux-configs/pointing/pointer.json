@@ -1,0 +1,931 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "pointer",
+  "name": "$settings.pointer.name",
+  "icon": "cursor",
+  "category": "Hardware",
+  "order": 133,
+  "group": "$settings.pointing.group",
+  "groupIcon": "cursor-click",
+  "store": "hyprland",
+  "condition": {
+    "present": {
+      "compositor": "hyprland"
+    }
+  },
+  "sections": [
+    {
+      "title": "",
+      "controls": [
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "problem",
+          "values": {
+            "problems": "problems"
+          },
+          "options": [
+            {
+              "value": "noBase",
+              "label": "$settings.pointing.problem.noBase"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.pointing.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.pointing.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.problem.reloadFailed"
+            },
+            {
+              "value": "refused",
+              "label": "$settings.pointing.problem.refused"
+            },
+            {
+              "value": "unexpected",
+              "label": "$settings.pointing.problem.unexpected"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "source": "pointing",
+          "value": "$settings.pointing.notes",
+          "values": {
+            "notes": "notes"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "notes",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "takeBack.problem",
+          "options": [
+            {
+              "value": "noLine",
+              "label": "$settings.pointing.takeBack.problem.noLine"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.takeBack.problem.writeFailed"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.takeBack.problem.reloadFailed"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "takeBack.problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.pointer.appliesTo"
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointer.section.windows",
+      "controls": [
+        {
+          "type": "segmented",
+          "key": "input.pointer.focus",
+          "label": "$settings.pointer.focus.label",
+          "info": "$settings.pointer.focus.info",
+          "default": "hover",
+          "options": [
+            {
+              "value": "hover",
+              "label": "$settings.pointer.focus.hover"
+            },
+            {
+              "value": "click",
+              "label": "$settings.pointer.focus.click"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.focus"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.focus",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.focus",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.focus",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.focus",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "key": "input.pointer.focus_threshold",
+          "label": "$settings.pointer.focusThreshold.label",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "suffix": " px",
+          "default": 0,
+          "commitOn": "release",
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.pointer.focus",
+            "eq": "hover"
+          },
+          "disabledReason": "$settings.pointer.needsHover"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.focus_threshold"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.focus_threshold",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.focus_threshold",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.focus_threshold",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.focus_threshold",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.pointer.refocus",
+          "label": "$settings.pointer.refocus.label",
+          "description": "$settings.pointer.refocus.description",
+          "default": true,
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.pointer.focus",
+            "eq": "hover"
+          },
+          "disabledReason": "$settings.pointer.needsHover"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.refocus"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.refocus",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.refocus",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.refocus",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.refocus",
+                "eq": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointer.section.moves",
+      "controls": [
+        {
+          "type": "toggle",
+          "key": "input.pointer.warp",
+          "label": "$settings.pointer.warp.label",
+          "default": true,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.warp"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.warp",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.warp",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.warp",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.warp",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.pointer.warp_remember",
+          "label": "$settings.pointer.warpRemember.label",
+          "default": false,
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.pointer.warp",
+            "eq": true
+          },
+          "disabledReason": "$settings.pointer.warpRemember.disabledReason"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_remember"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_remember",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.warp_remember",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.warp_remember",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.warp_remember",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.pointer.warp_on_workspace",
+          "label": "$settings.pointer.warpOnWorkspace.label",
+          "default": 0,
+          "advanced": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "$settings.pointer.warpChoice.no"
+            },
+            {
+              "value": 1,
+              "label": "$settings.pointer.warpChoice.yes"
+            },
+            {
+              "value": 2,
+              "label": "$settings.pointer.warpChoice.always"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_on_workspace"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_on_workspace",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.warp_on_workspace",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.warp_on_workspace",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.warp_on_workspace",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.pointer.warp_on_special",
+          "label": "$settings.pointer.warpOnSpecial.label",
+          "default": 0,
+          "advanced": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "$settings.pointer.warpChoice.no"
+            },
+            {
+              "value": 1,
+              "label": "$settings.pointer.warpChoice.yes"
+            },
+            {
+              "value": 2,
+              "label": "$settings.pointer.warpChoice.always"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_on_special"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_on_special",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.warp_on_special",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.warp_on_special",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.warp_on_special",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.pointer.warp_back",
+          "label": "$settings.pointer.warpBack.label",
+          "default": false,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_back"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.warp_back",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.warp_back",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.warp_back",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.warp_back",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.pointer.default_monitor",
+          "label": "$settings.pointer.defaultMonitor.label",
+          "advanced": true,
+          "default": "",
+          "options": [
+            {
+              "value": "",
+              "label": "$settings.pointer.defaultMonitor.auto"
+            }
+          ],
+          "optionsFrom": {
+            "source": "outputs",
+            "key": "names"
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.default_monitor"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.default_monitor",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.default_monitor",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.default_monitor",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.default_monitor",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "key": "input.pointer.hotspot_padding",
+          "label": "$settings.pointer.hotspotPadding.label",
+          "info": "$settings.pointer.hotspotPadding.info",
+          "min": 0,
+          "max": 20,
+          "step": 1,
+          "suffix": " px",
+          "default": 1,
+          "commitOn": "release",
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.pointer.hotspot_padding"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.pointer.hotspot_padding",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.pointer.hotspot_padding",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.pointer.hotspot_padding",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.pointer.hotspot_padding",
+                "eq": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointer.section.hide",
+      "controls": [
+        {
+          "type": "slider",
+          "key": "input.cursor.hide_after",
+          "label": "$settings.pointer.hideAfter.label",
+          "minLabel": "$settings.pointer.hideAfter.never",
+          "min": 0,
+          "max": 20,
+          "step": 1,
+          "suffix": " s",
+          "default": 0,
+          "commitOn": "release",
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_after"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_after",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.cursor.hide_after",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_after",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.cursor.hide_after",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.cursor.hide_while_typing",
+          "label": "$settings.pointer.hideWhileTyping.label",
+          "default": false,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_while_typing"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_while_typing",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.cursor.hide_while_typing",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_while_typing",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.cursor.hide_while_typing",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.cursor.hide_on_touch",
+          "label": "$settings.pointer.hideOnTouch.label",
+          "default": true,
+          "advanced": true,
+          "condition": {
+            "source": "pointing",
+            "key": "present.touchscreen",
+            "eq": true
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_on_touch"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.touchscreen",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_on_touch",
+                "ne": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.cursor.hide_on_touch",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.touchscreen",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_on_touch",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.cursor.hide_on_touch",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.cursor.hide_on_tablet",
+          "label": "$settings.pointer.hideOnTablet.label",
+          "default": false,
+          "advanced": true,
+          "condition": {
+            "source": "pointing",
+            "key": "present.tablet",
+            "eq": true
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.cursor.hide_on_tablet"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.tablet",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_on_tablet",
+                "ne": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.cursor.hide_on_tablet",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.tablet",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.cursor.hide_on_tablet",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.cursor.hide_on_tablet",
+                "eq": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.more",
+      "controls": [
+        {
+          "type": "link",
+          "label": "$settings.pointing.cursorLink",
+          "page": "appearance"
+        }
+      ]
+    }
+  ]
+}

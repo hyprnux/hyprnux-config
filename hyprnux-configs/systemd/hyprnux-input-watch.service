@@ -1,0 +1,30 @@
+# Hyprnux: pointing devices plugged in or out while the session runs. Waits for udev's add and
+# remove events of input event nodes (a netlink stream: no timer, no polling) and has the base
+# rescan them, so a new touchpad or mouse gets its settings at once. Without it a new device keeps
+# Hyprland's defaults until the next reload. The loop is a script, not an ExecStart= line: it is
+# longer than a line, and tests/test-input-watch.sh runs it on a fake udevadm and hyprctl. It runs
+# through bash so that `systemd-analyze verify` finds an executable in a tree where the base is not
+# installed; the test checks the script's path.
+# The script exits 1 when hyprctl fails (Hyprland is gone or does not answer), and this unit
+# restarts it 2 s later; only a failure on 5 events within a minute ends it for good, and
+# hyprnux-service-failed@ says so. A stop of the session ends it through PartOf=.
+[Unit]
+Description=Rescan pointing devices when an input device comes or goes
+PartOf=graphical-session.target
+After=graphical-session.target
+OnFailure=hyprnux-service-failed@%n.service
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# The watcher finds udevadm and hyprctl in /usr/bin only, never through the session's PATH.
+Environment=PATH=/usr/bin
+ExecStart=/usr/bin/bash /usr/share/hyprnux/hyprland/scripts/input-watch.sh
+Restart=on-failure
+RestartSec=2s
+# A failure followed by a restart triggers no OnFailure=; only giving up does.
+RestartMode=direct
+
+[Install]
+WantedBy=hyprnux-session.target

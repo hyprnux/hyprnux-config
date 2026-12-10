@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "binds": [
+    { "id": "b3f9a41c2", "keys": "SUPER + ALT + F", "name": "Firefox", "enabled": true,
+      "action": { "type": "app", "app": "firefox.desktop" } },
+    { "id": "b77e0d5aa", "keys": "SUPER + ALT + B", "name": "Backup", "enabled": true,
+      "action": { "type": "command", "command": "~/bin/backup.sh" } },
+    { "id": "b0c12e9f1", "keys": "SUPER + W", "name": "Close the window", "enabled": false,
+      "action": { "type": "catalog", "source": "hyprland", "id": "windowClose" } }
+  ],
+  "overrides": {
+    "hyprnux-shell": { "controlCenterToggle": ["SUPER + ALT + C"], "lock": false }
+  },
+  "disabled": [
+    { "modmask": 64, "key": "C",
+      "removed": [ { "description": "App: Code editor", "submap": "" } ] }
+  ]
+}

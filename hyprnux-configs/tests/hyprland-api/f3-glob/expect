@@ -1,0 +1,2 @@
+probes 8
+error drop/20-b.lua:2: b is broken

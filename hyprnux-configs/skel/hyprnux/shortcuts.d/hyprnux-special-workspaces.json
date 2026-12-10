@@ -1,0 +1,16 @@
+{
+  "actions": [
+    {
+      "defaults": [],
+      "description": "Workspace: Show or hide Terminal",
+      "dispatch": {
+        "args": "terminal",
+        "fn": "workspace.toggle_special"
+      },
+      "id": "terminal",
+      "label": "Terminal",
+      "prebound": true
+    }
+  ],
+  "source": "hyprnux-special-workspaces"
+}

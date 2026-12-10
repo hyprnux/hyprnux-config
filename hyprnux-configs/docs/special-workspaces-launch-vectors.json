@@ -1,0 +1,36 @@
+{
+ "about": [
+  "What Settings writes in a special workspace's `launch` field of ~/.config/hypr/hyprnux/special-workspaces.lua, from the store's `apps` (desktop-file ids, in order) and `launch` (the command typed in its field: one command, or a list of commands in a file written by hand).",
+  "`apps` gives the words each desktop-file id runs (its `Exec=`, the program as its absolute path in a real run; `null`: not installed). `workspace` is one store entry. `commands` is what it starts, in order: its apps' words (each app once, one with no words left out), then `launch`'s commands, the first 8 only.",
+  "`written` is the `launch` field as JSON (`null`: none written), in the form of hyprnux-configs' shared vectors (hyprnux-configs/docs/special-workspaces-vectors.json): one command as its list of words, `[\"foot\"]`, 2 to 8 as a list of commands, `[[\"foot\"], [\"btop\"]]`.",
+  "The shared vectors hold the format's rules; these cases hold what only the writer does (Settings, and the Hyprland settings utility's copy of its rules, settings-provider/src/special_workspaces/): an app turned into its words, the apps and the command put together, and the cap of 8."
+ ],
+ "apps": {
+  "foot.desktop": ["foot"],
+  "btop.desktop": ["xdg-terminal-exec", "btop"],
+  "firefox.desktop": ["firefox", "--new-window"],
+  "quoted.desktop": ["sh", "-c", "echo ']' ; [workspace 1] it's $HOME `id`"],
+  "zen.desktop": ["zen"],
+  "gimp.desktop": ["gimp"],
+  "mpv.desktop": ["mpv"],
+  "gone.desktop": null
+ },
+ "cases": [
+  {"name": "nothing to start", "workspace": {}, "commands": [], "written": null},
+  {"name": "the command alone, as stored before the app list", "workspace": {"launch": ["foot", "--app-id=term"]}, "commands": [["foot", "--app-id=term"]], "written": ["foot", "--app-id=term"]},
+  {"name": "one app", "workspace": {"apps": ["foot.desktop"]}, "commands": [["foot"]], "written": ["foot"]},
+  {"name": "two apps, in their order", "workspace": {"apps": ["btop.desktop", "foot.desktop"]}, "commands": [["xdg-terminal-exec", "btop"], ["foot"]], "written": [["xdg-terminal-exec", "btop"], ["foot"]]},
+  {"name": "the apps, then the command", "workspace": {"apps": ["firefox.desktop", "foot.desktop"], "launch": ["htop"]}, "commands": [["firefox", "--new-window"], ["foot"], ["htop"]], "written": [["firefox", "--new-window"], ["foot"], ["htop"]]},
+  {"name": "an app not installed is left out", "workspace": {"apps": ["gone.desktop", "foot.desktop"]}, "commands": [["foot"]], "written": ["foot"]},
+  {"name": "an unknown app alone starts nothing", "workspace": {"apps": ["gone.desktop"]}, "commands": [], "written": null},
+  {"name": "shell characters stay one word each", "workspace": {"apps": ["quoted.desktop", "foot.desktop"]}, "commands": [["sh", "-c", "echo ']' ; [workspace 1] it's $HOME `id`"], ["foot"]], "written": [["sh", "-c", "echo ']' ; [workspace 1] it's $HOME `id`"], ["foot"]]},
+  {"name": "apps that aren't a list are none", "workspace": {"apps": "foot.desktop", "launch": ["htop"]}, "commands": [["htop"]], "written": ["htop"]},
+  {"name": "an id that isn't text, or is empty, is left out", "workspace": {"apps": [3, "", "foot.desktop"]}, "commands": [["foot"]], "written": ["foot"]},
+  {"name": "an app listed twice starts once, in its first place", "workspace": {"apps": ["foot.desktop", "btop.desktop", "foot.desktop"]}, "commands": [["foot"], ["xdg-terminal-exec", "btop"]], "written": [["foot"], ["xdg-terminal-exec", "btop"]]},
+  {"name": "a command list written by hand follows the apps", "workspace": {"apps": ["firefox.desktop"], "launch": [["htop"], ["foot", "-e", "btop"]]}, "commands": [["firefox", "--new-window"], ["htop"], ["foot", "-e", "btop"]], "written": [["firefox", "--new-window"], ["htop"], ["foot", "-e", "btop"]]},
+  {"name": "a command list holding one command is written as that command", "workspace": {"launch": [["htop", "--tree"]]}, "commands": [["htop", "--tree"]], "written": ["htop", "--tree"]},
+  {"name": "a command list with one bad command starts none of it", "workspace": {"apps": ["foot.desktop"], "launch": [["htop"], ["my app"]]}, "commands": [["foot"]], "written": ["foot"]},
+  {"name": "a command list of 9 starts none of it", "workspace": {"launch": [["a"], ["b"], ["c"], ["d"], ["e"], ["f"], ["g"], ["h"], ["i"]]}, "commands": [], "written": null},
+  {"name": "7 apps and 2 commands: the first 8", "workspace": {"apps": ["foot.desktop", "btop.desktop", "firefox.desktop", "quoted.desktop", "zen.desktop", "gimp.desktop", "mpv.desktop"], "launch": [["htop"], ["top"]]}, "commands": [["foot"], ["xdg-terminal-exec", "btop"], ["firefox", "--new-window"], ["sh", "-c", "echo ']' ; [workspace 1] it's $HOME `id`"], ["zen"], ["gimp"], ["mpv"], ["htop"]], "written": [["foot"], ["xdg-terminal-exec", "btop"], ["firefox", "--new-window"], ["sh", "-c", "echo ']' ; [workspace 1] it's $HOME `id`"], ["zen"], ["gimp"], ["mpv"], ["htop"]]}
+ ]
+}

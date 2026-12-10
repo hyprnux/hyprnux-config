@@ -1,0 +1,185 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "workspaces",
+  "name": "$settings.workspacePins.name",
+  "icon": "monitor",
+  "category": "Desktop",
+  "order": 41,
+  "group": "$settings.workspaces.group",
+  "store": "hyprland",
+  "condition": {
+    "present": {
+      "hyprnuxBase": true
+    }
+  },
+  "sections": [
+    {
+      "title": "$settings.workspacePins.section",
+      "controls": [
+        {
+          "type": "info",
+          "label": "",
+          "variant": "warning",
+          "source": "defaultApps",
+          "key": "pins.problem",
+          "options": [
+            {
+              "value": "foreignFile",
+              "label": "$settings.workspacePins.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.defaultApps.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.defaultApps.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.defaultApps.problem.reloadFailed"
+            },
+            {
+              "value": "needsHyprnuxHyprland",
+              "label": "$settings.hyprlandUtility.needed"
+            }
+          ],
+          "condition": {
+            "source": "defaultApps",
+            "key": "pins.problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.workspacePins.note.when"
+        },
+        {
+          "type": "action",
+          "label": "$settings.workspacePins.spread.label",
+          "description": "$settings.workspacePins.spread.description",
+          "condition": {
+            "source": "workspacePins",
+            "key": "spread.available",
+            "eq": true
+          },
+          "confirm": {
+            "title": "$settings.workspacePins.spread.confirm.title",
+            "body": "$settings.workspacePins.spread.confirm.body",
+            "confirmLabel": "$settings.workspacePins.spread.confirm.label"
+          },
+          "set": {
+            "workspacePins.1": {
+              "source": "workspacePins",
+              "key": "spread.1"
+            },
+            "workspacePins.2": {
+              "source": "workspacePins",
+              "key": "spread.2"
+            },
+            "workspacePins.3": {
+              "source": "workspacePins",
+              "key": "spread.3"
+            },
+            "workspacePins.4": {
+              "source": "workspacePins",
+              "key": "spread.4"
+            },
+            "workspacePins.5": {
+              "source": "workspacePins",
+              "key": "spread.5"
+            },
+            "workspacePins.6": {
+              "source": "workspacePins",
+              "key": "spread.6"
+            },
+            "workspacePins.7": {
+              "source": "workspacePins",
+              "key": "spread.7"
+            },
+            "workspacePins.8": {
+              "source": "workspacePins",
+              "key": "spread.8"
+            },
+            "workspacePins.9": {
+              "source": "workspacePins",
+              "key": "spread.9"
+            },
+            "workspacePins.10": {
+              "source": "workspacePins",
+              "key": "spread.10"
+            },
+            "workspacePins.11": {
+              "source": "workspacePins",
+              "key": "spread.11"
+            },
+            "workspacePins.12": {
+              "source": "workspacePins",
+              "key": "spread.12"
+            },
+            "workspacePins.13": {
+              "source": "workspacePins",
+              "key": "spread.13"
+            },
+            "workspacePins.14": {
+              "source": "workspacePins",
+              "key": "spread.14"
+            },
+            "workspacePins.15": {
+              "source": "workspacePins",
+              "key": "spread.15"
+            },
+            "workspacePins.16": {
+              "source": "workspacePins",
+              "key": "spread.16"
+            },
+            "workspacePins.17": {
+              "source": "workspacePins",
+              "key": "spread.17"
+            },
+            "workspacePins.18": {
+              "source": "workspacePins",
+              "key": "spread.18"
+            },
+            "workspacePins.19": {
+              "source": "workspacePins",
+              "key": "spread.19"
+            },
+            "workspacePins.20": {
+              "source": "workspacePins",
+              "key": "spread.20"
+            }
+          }
+        },
+        {
+          "type": "keys_by_value",
+          "key": "workspacePins",
+          "label": "",
+          "keySource": "number",
+          "min": 1,
+          "max": 99,
+          "optionsFrom": {
+            "source": "outputs",
+            "key": "selectors"
+          },
+          "addLabel": "$settings.workspacePins.add",
+          "itemNotes": [
+            {
+              "source": "workspacePins",
+              "key": "pin.{{entry}}.problem",
+              "message": "$settings.workspacePins.refused"
+            },
+            {
+              "source": "workspacePins",
+              "key": "rule.{{entry}}.screen",
+              "message": "$settings.workspacePins.elsewhere"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

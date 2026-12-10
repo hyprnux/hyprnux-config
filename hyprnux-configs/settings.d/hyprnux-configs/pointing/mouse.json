@@ -1,0 +1,910 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "mouse",
+  "name": "$settings.mouse.name",
+  "icon": "mouse-simple",
+  "category": "Hardware",
+  "order": 131,
+  "group": "$settings.pointing.group",
+  "groupIcon": "cursor-click",
+  "store": "hyprland",
+  "condition": {
+    "present": {
+      "compositor": "hyprland"
+    }
+  },
+  "sections": [
+    {
+      "title": "",
+      "controls": [
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "problem",
+          "values": {
+            "problems": "problems"
+          },
+          "options": [
+            {
+              "value": "noBase",
+              "label": "$settings.pointing.problem.noBase"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.pointing.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.pointing.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.problem.reloadFailed"
+            },
+            {
+              "value": "refused",
+              "label": "$settings.pointing.problem.refused"
+            },
+            {
+              "value": "unexpected",
+              "label": "$settings.pointing.problem.unexpected"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "source": "pointing",
+          "value": "$settings.pointing.notes",
+          "values": {
+            "notes": "notes"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "notes",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "takeBack.problem",
+          "options": [
+            {
+              "value": "noLine",
+              "label": "$settings.pointing.takeBack.problem.noLine"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.takeBack.problem.writeFailed"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.takeBack.problem.reloadFailed"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "takeBack.problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.mouse.customDevice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouseDevice"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouseDevice",
+            "ne": null
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.mouse.appliesTo"
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.pointer",
+      "controls": [
+        {
+          "type": "slider",
+          "key": "input.mouse.speed",
+          "label": "$settings.pointing.speed.label",
+          "min": -1,
+          "max": 1,
+          "step": 0.05,
+          "default": 0,
+          "labels": [
+            "$settings.pointing.speed.slow",
+            "$settings.pointing.speed.fast"
+          ],
+          "commitOn": "release",
+          "readout": false
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.speed"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.speed",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.speed",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.speed",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.speed",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "source": "pointing",
+          "value": "$settings.pointing.speed.factor",
+          "values": {
+            "factor": "speedFactor.mouse"
+          },
+          "condition": {
+            "key": "input.mouse.acceleration.profile",
+            "in": [
+              "soft",
+              "progressive",
+              "precise",
+              "custom"
+            ]
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse.acceleration.profile",
+          "label": "$settings.pointing.acceleration.label",
+          "description": "$settings.pointing.acceleration.description",
+          "info": "$settings.pointing.acceleration.info",
+          "default": "standard",
+          "options": [
+            {
+              "value": "none",
+              "label": "$settings.pointing.acceleration.none"
+            },
+            {
+              "value": "standard",
+              "label": "$settings.pointing.acceleration.standard"
+            },
+            {
+              "value": "soft",
+              "label": "$settings.pointing.acceleration.soft"
+            },
+            {
+              "value": "progressive",
+              "label": "$settings.pointing.acceleration.progressive"
+            },
+            {
+              "value": "precise",
+              "label": "$settings.pointing.acceleration.precise"
+            },
+            {
+              "value": "custom",
+              "label": "$settings.pointing.acceleration.custom"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.acceleration"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.acceleration",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.acceleration",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.acceleration",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.acceleration",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "accel_curve",
+          "key": "input.mouse",
+          "device": "mouse",
+          "label": "",
+          "dpiFrom": {
+            "source": "pointing",
+            "key": "mouse.dpi"
+          },
+          "baseDpiFrom": {
+            "source": "pointing",
+            "key": "mouse.baseDpi"
+          },
+          "advanced": true
+        },
+        {
+          "type": "page",
+          "id": "mouse-curve",
+          "label": "$settings.pointing.editCurve.label",
+          "icon": "chart-line",
+          "sections": [
+            {
+              "title": "",
+              "controls": [
+                {
+                  "type": "accel_curve",
+                  "key": "input.mouse",
+                  "device": "mouse",
+                  "label": "",
+                  "editor": true,
+                  "dpiFrom": {
+                    "source": "pointing",
+                    "key": "mouse.dpi"
+                  },
+                  "baseDpiFrom": {
+                    "source": "pointing",
+                    "key": "mouse.baseDpi"
+                  }
+                },
+                {
+                  "type": "info",
+                  "label": "$settings.mouse.dpi.label",
+                  "info": "$settings.mouse.dpi.info",
+                  "source": "pointing",
+                  "value": "$settings.mouse.dpi.autoSaid",
+                  "values": {
+                    "dpi": "mouse.baseDpi"
+                  },
+                  "condition": {
+                    "all": [
+                      {
+                        "key": "input.mouse.dpi",
+                        "eq": null
+                      },
+                      {
+                        "source": "pointing",
+                        "key": "mouse.dpi",
+                        "ne": null
+                      }
+                    ]
+                  },
+                  "action": {
+                    "id": "dpi.set",
+                    "label": "$settings.mouse.dpi.set",
+                    "source": "pointing"
+                  }
+                },
+                {
+                  "type": "info",
+                  "label": "$settings.mouse.dpi.label",
+                  "info": "$settings.mouse.dpi.info",
+                  "source": "pointing",
+                  "value": "$settings.mouse.dpi.autoUsual",
+                  "values": {
+                    "dpi": "mouse.baseDpi"
+                  },
+                  "condition": {
+                    "all": [
+                      {
+                        "key": "input.mouse.dpi",
+                        "eq": null
+                      },
+                      {
+                        "source": "pointing",
+                        "key": "mouse.dpi",
+                        "eq": null
+                      }
+                    ]
+                  },
+                  "action": {
+                    "id": "dpi.set",
+                    "label": "$settings.mouse.dpi.set",
+                    "source": "pointing"
+                  }
+                },
+                {
+                  "type": "number",
+                  "key": "input.mouse.dpi",
+                  "label": "$settings.mouse.dpi.label",
+                  "description": "$settings.mouse.dpi.description",
+                  "info": "$settings.mouse.dpi.info",
+                  "min": 100,
+                  "max": 32000,
+                  "step": 100,
+                  "condition": {
+                    "key": "input.mouse.dpi",
+                    "ne": null
+                  }
+                }
+              ]
+            }
+          ],
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.scrolling",
+      "controls": [
+        {
+          "type": "segmented",
+          "key": "input.mouse.natural_scroll",
+          "label": "$settings.pointing.scrollDirection.label",
+          "info": "$settings.mouse.scrollDirection.info",
+          "default": false,
+          "options": [
+            {
+              "value": false,
+              "label": "$settings.pointing.scrollDirection.classic"
+            },
+            {
+              "value": true,
+              "label": "$settings.pointing.scrollDirection.natural"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.natural_scroll"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.natural_scroll",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.natural_scroll",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.natural_scroll",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.natural_scroll",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "key": "input.mouse.scroll_speed",
+          "label": "$settings.pointing.scrollSpeed.label",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "format": "percent",
+          "default": 1,
+          "commitOn": "release"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_speed"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_speed",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.scroll_speed",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.scroll_speed",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.scroll_speed",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "key": "input.mouse.wheel_acceleration",
+          "label": "$settings.mouse.wheelAcceleration.label",
+          "description": "$settings.mouse.wheelAcceleration.description",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "default": 0,
+          "labels": [
+            "$settings.mouse.wheelAcceleration.none",
+            "$settings.mouse.wheelAcceleration.strong"
+          ],
+          "readout": false,
+          "commitOn": "release",
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.wheel_acceleration"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.wheel_acceleration",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.wheel_acceleration",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.wheel_acceleration",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.wheel_acceleration",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.mouse.wheelAcceleration.standard",
+          "advanced": true,
+          "condition": {
+            "all": [
+              {
+                "key": "input.mouse.wheel_acceleration",
+                "ne": 0
+              },
+              {
+                "key": "input.mouse.acceleration.profile",
+                "eq": "standard"
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.mouse.scroll_button",
+          "label": "$settings.mouse.scrollButton.label",
+          "description": "$settings.mouse.scrollButton.description",
+          "default": "none",
+          "advanced": true,
+          "options": [
+            {
+              "value": "none",
+              "label": "$settings.mouse.scrollButton.none"
+            },
+            {
+              "value": "middle",
+              "label": "$settings.mouse.scrollButton.middle"
+            },
+            {
+              "value": "back",
+              "label": "$settings.mouse.scrollButton.back"
+            },
+            {
+              "value": "forward",
+              "label": "$settings.mouse.scrollButton.forward"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_button"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_button",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.scroll_button",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.scroll_button",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.scroll_button",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.mouse.scroll_button_lock",
+          "label": "$settings.mouse.scrollButtonLock.label",
+          "default": false,
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.mouse.scroll_button",
+            "ne": "none"
+          },
+          "disabledReason": "$settings.mouse.scrollButtonLock.disabledReason"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_button_lock"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.scroll_button_lock",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.scroll_button_lock",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.scroll_button_lock",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.scroll_button_lock",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.mouse.discrete_scroll",
+          "label": "$settings.mouse.discreteScroll.label",
+          "description": "$settings.mouse.discreteScroll.description",
+          "info": "$settings.mouse.discreteScroll.info",
+          "default": 1,
+          "advanced": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "$settings.mouse.discreteScroll.never"
+            },
+            {
+              "value": 1,
+              "label": "$settings.mouse.discreteScroll.auto"
+            },
+            {
+              "value": 2,
+              "label": "$settings.mouse.discreteScroll.always"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.discrete_scroll"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.discrete_scroll",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.discrete_scroll",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.discrete_scroll",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.discrete_scroll",
+                "eq": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.buttons",
+      "controls": [
+        {
+          "type": "segmented",
+          "key": "input.mouse.left_handed",
+          "label": "$settings.pointing.primaryButton.label",
+          "default": false,
+          "options": [
+            {
+              "value": false,
+              "label": "$settings.pointing.primaryButton.left"
+            },
+            {
+              "value": true,
+              "label": "$settings.pointing.primaryButton.right"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.left_handed"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.left_handed",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.left_handed",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.left_handed",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.left_handed",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.mouse.middle_emulation",
+          "label": "$settings.mouse.middleEmulation.label",
+          "description": "$settings.mouse.middleEmulation.description",
+          "default": false,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.mouse.middle_emulation"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.mouse.middle_emulation",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.mouse.middle_emulation",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.mouse.middle_emulation",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.mouse.middle_emulation",
+                "eq": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.more",
+      "controls": [
+        {
+          "type": "link",
+          "label": "$settings.mouse.pointerLink",
+          "page": "pointer"
+        },
+        {
+          "type": "link",
+          "label": "$settings.pointing.cursorLink",
+          "page": "appearance"
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.try",
+      "controls": [
+        {
+          "type": "pointer_test",
+          "device": "mouse",
+          "label": ""
+        }
+      ],
+      "advanced": true
+    }
+  ]
+}

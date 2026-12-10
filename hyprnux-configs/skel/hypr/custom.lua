@@ -1,0 +1,25 @@
+-- ~/.config/hypr/custom.lua — yours. Hyprnux loads it last, after every default, package,
+-- machine and Settings file, so anything you do here always wins.
+--
+-- Look in Settings first; reach for this file for what it doesn't cover yet.
+--
+-- Add a bind of your own. The description groups it in Settings > Shortcuts and the cheatsheet;
+-- pick one of Window/Workspace/Group/Monitor/Screen/Capture/Session/App/Media/Utilities/Shell:
+-- hl.bind("SUPER + Y", hl.dsp.exec_cmd("my-command"), { description = "Utilities: My thing" })
+--
+-- A Hyprnux default already uses that combo? Free it first, with the exact text it was bound
+-- with (modifiers included), then bind your own — conflicts are yours to resolve:
+-- hl.unbind("SUPER + X")
+--
+-- Turn a named Hyprnux rule off. hyprnux:policy:<class> is what a class of windows gets (pip:
+-- picture-in-picture), hyprnux:<id> a one-off, hyprnux:layer:<namespace> a layer rule. List them:
+-- hyprctl repl 'return table.concat(hyprnux.lib.rules.names(), "\n")'
+-- hyprnux.lib.rules.disable("hyprnux:policy:pip")
+--
+-- Start an app with your session, once per login (never on a reload). It waits for the shell, 10 s
+-- at most, so its menu and tray icon reach the bar:
+-- hyprnux.autostart({ "my-app", "--minimized" })
+--
+-- Split this file up as it grows: require("custom.foo") reaches ~/.config/hypr/custom/foo.lua,
+-- loaded exactly like this one.
+-- require("custom.foo")

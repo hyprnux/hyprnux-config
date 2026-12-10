@@ -1,0 +1,19 @@
+# Hyprnux: one reload of the Hyprland config after Settings saved the desktop modes (started by
+# hyprnux-window-modes.path). The utility first copies the general mode into the hyprland store
+# (windowModeGeneral, which the Appearance page and the gestures' defaults read), then makes the
+# same Compositor::reload call as the sync commands of the other pages and answers with one JSON
+# line (journal). The "-" is for a machine
+# without hyprnux-hyprland-settings (an optional package): then there is nothing to run and nothing
+# fails. A session with no Hyprland, or without the Hyprnux base, reloads nothing. The start limit is
+# off: a few saves in a row each reload, and none makes this unit refuse the next.
+[Unit]
+Description=Reload Hyprland after the desktop modes were saved
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The utility finds hyprctl in /usr/bin only, never through the session's PATH.
+Environment=PATH=/usr/bin
+ExecStart=-/usr/bin/hyprnux-hyprland-settings window-modes reload

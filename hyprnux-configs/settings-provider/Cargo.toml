@@ -1,0 +1,28 @@
+[package]
+name = "hyprnux-hyprland-settings"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Hyprnux Team"]
+description = "Settings' utility for Hyprnux's Hyprland configuration: the shortcuts (keybinds.json, the Lua generated from it, the shortcuts.d catalogs)"
+publish = false
+
+# Installed by hyprnux-hyprland (its PKGBUILD) as
+# /usr/bin/hyprnux-hyprland-settings. Every dependency is already in
+# Settings' lockfile.
+[[bin]]
+name = "hyprnux-hyprland-settings"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# Protocol 1 of the settings standard: the `provider` command answers
+# Settings with its `serve` loop.
+hyprnux-settings-provider = { git = "https://github.com/hyprnux/hyprnux-toolkit", tag = "v1.0.3" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

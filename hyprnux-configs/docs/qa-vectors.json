@@ -1,0 +1,39 @@
+{
+ "about": "When a launch is a QA or bench run: the cases two copies of Settings' QA rule are held to. Settings' release launch (Settings' src/launch.rs: `decide` with no QA flag and no strict folder, `qa_app_id_from`, and src/system_bus.rs `redirected`) is a QA instance, and the release Hyprland utility (settings-provider/src/compositor.rs `decide` with `Build::Release`, src/xdg.rs `qa_app_id` and `bus_redirected`) refuses the real compositor, in exactly these cases. Read by Hyprnux Settings' own tests, which replay a frozen copy of this file, and by the utility's `compositor::tests::a_release_build_follows_the_shared_bench_vectors` and `xdg::tests::the_qa_conditions_follow_the_shared_vectors`; the copied code itself is compared by the twins contract (TRANSITIONAL until Settings drops its copy). `benchFolder`: `home` is the home folder ($HOME as written; Settings takes the passwd home when $HOME is unset or relative, the utility never does, so a null or relative `home` stands for an account with no usable home on both sides) and `xdgConfigHome` is XDG_CONFIG_HOME as written (null: unset); the config folder is XDG_CONFIG_HOME when it is absolute, else `home`/.config, then /hyprnux, and `bench` is true when that folder is unknown, relative, holds a `..` or lies under a /hyprnux-qa/ folder. Every path here is made up and does not exist, so none is resolved on disk; the resolved half of the rule (a link that leads under hyprnux-qa) is the utility's test `a_release_build_refuses_a_config_folder_whose_link_leads_to_a_bench`. `appId`: `value` is WAYLAND_APP_ID (null: unset), `qa` whether it makes a QA run (anything but Settings' own id). `systemBus`: `value` is DBUS_SYSTEM_BUS_ADDRESS (null: unset), `qa` whether it names another bus than the system one.",
+ "benchFolder": [
+  {"case": "the real folder", "home": "/home/someone", "xdgConfigHome": null, "bench": false},
+  {"case": "XDG_CONFIG_HOME at the real folder", "home": "/home/someone", "xdgConfigHome": "/home/someone/.config", "bench": false},
+  {"case": "a dotfile manager's XDG_CONFIG_HOME", "home": "/home/someone", "xdgConfigHome": "/home/someone/dotfiles/config", "bench": false},
+  {"case": "XDG_CONFIG_HOME under hyprnux-qa", "home": "/home/someone", "xdgConfigHome": "/home/someone/src/repo/hyprnux-qa/bench/config", "bench": true},
+  {"case": "XDG_CONFIG_HOME is a hyprnux-qa folder itself", "home": "/home/someone", "xdgConfigHome": "/home/someone/src/repo/hyprnux-qa", "bench": true},
+  {"case": "a folder named like hyprnux-qa but not it", "home": "/home/someone", "xdgConfigHome": "/home/someone/hyprnux-qax", "bench": false},
+  {"case": "HOME under hyprnux-qa, no XDG_CONFIG_HOME", "home": "/home/someone/src/repo/hyprnux-qa/bench/home", "xdgConfigHome": null, "bench": true},
+  {"case": "HOME under hyprnux-qa, an empty XDG_CONFIG_HOME (ignored)", "home": "/home/someone/src/repo/hyprnux-qa/bench/home", "xdgConfigHome": "", "bench": true},
+  {"case": "HOME under hyprnux-qa, a relative XDG_CONFIG_HOME (ignored)", "home": "/home/someone/src/repo/hyprnux-qa/bench/home", "xdgConfigHome": "rel/config", "bench": true},
+  {"case": "HOME under hyprnux-qa, XDG_CONFIG_HOME absolute elsewhere: the config folder is not a bench's", "home": "/home/someone/src/repo/hyprnux-qa/bench/home", "xdgConfigHome": "/home/someone/.config", "bench": false},
+  {"case": "an empty XDG_CONFIG_HOME (ignored), the real home", "home": "/home/someone", "xdgConfigHome": "", "bench": false},
+  {"case": "a relative XDG_CONFIG_HOME naming hyprnux-qa (ignored), the real home", "home": "/home/someone", "xdgConfigHome": "src/repo/hyprnux-qa/bench/config", "bench": false},
+  {"case": "a .. in XDG_CONFIG_HOME", "home": "/home/someone", "xdgConfigHome": "/home/someone/dotfiles/../.config", "bench": true},
+  {"case": "a .. in HOME, no XDG_CONFIG_HOME", "home": "/home/someone/../someone", "xdgConfigHome": null, "bench": true},
+  {"case": "no folder known", "home": null, "xdgConfigHome": null, "bench": true},
+  {"case": "no home, a relative XDG_CONFIG_HOME", "home": null, "xdgConfigHome": "rel/config", "bench": true},
+  {"case": "a relative HOME, no XDG_CONFIG_HOME", "home": "rel/home", "xdgConfigHome": null, "bench": true},
+  {"case": "no home, an absolute XDG_CONFIG_HOME", "home": null, "xdgConfigHome": "/home/someone/.config", "bench": false}
+ ],
+ "appId": [
+  {"value": null, "qa": false},
+  {"value": "hyprnux-settings", "qa": false},
+  {"value": "hyprnux-settings-qa", "qa": true},
+  {"value": "settings-bench", "qa": true},
+  {"value": "", "qa": true}
+ ],
+ "systemBus": [
+  {"value": null, "qa": false},
+  {"value": "unix:path=/run/dbus/system_bus_socket", "qa": false},
+  {"value": "unix:path=/var/run/dbus/system_bus_socket", "qa": false},
+  {"value": "unix:path=/home/someone/src/repo/hyprnux-qa/bench/bus.sock", "qa": true},
+  {"value": "unix:path=/run/user/1000/bus", "qa": true},
+  {"value": "tcp:host=localhost,port=1", "qa": true},
+  {"value": "", "qa": true}
+ ]
+}

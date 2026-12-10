@@ -1,0 +1,1005 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "touchpad",
+  "name": "$settings.touchpad.name",
+  "icon": "hand-tap",
+  "category": "Hardware",
+  "order": 132,
+  "group": "$settings.pointing.group",
+  "groupIcon": "cursor-click",
+  "store": "hyprland",
+  "condition": {
+    "all": [
+      {
+        "present": {
+          "compositor": "hyprland"
+        }
+      },
+      {
+        "source": "pointing",
+        "key": "present.touchpad",
+        "eq": true
+      }
+    ]
+  },
+  "sections": [
+    {
+      "title": "$settings.touchpad.section.touchpad",
+      "controls": [
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "problem",
+          "values": {
+            "problems": "problems"
+          },
+          "options": [
+            {
+              "value": "noBase",
+              "label": "$settings.pointing.problem.noBase"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.pointing.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.pointing.problem.noHome"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.problem.reloadFailed"
+            },
+            {
+              "value": "refused",
+              "label": "$settings.pointing.problem.refused"
+            },
+            {
+              "value": "unexpected",
+              "label": "$settings.pointing.problem.unexpected"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "source": "pointing",
+          "value": "$settings.pointing.notes",
+          "values": {
+            "notes": "notes"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "notes",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "pointing",
+          "key": "takeBack.problem",
+          "options": [
+            {
+              "value": "noLine",
+              "label": "$settings.pointing.takeBack.problem.noLine"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.pointing.takeBack.problem.writeFailed"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.pointing.takeBack.problem.reloadFailed"
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "takeBack.problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.touchpad.customDevice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpadDevice"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpadDevice",
+            "ne": null
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.touchpad.appliesTo"
+        },
+        {
+          "type": "toggle",
+          "key": "input.touchpad.enabled",
+          "label": "$settings.touchpad.enabled.label",
+          "default": true,
+          "condition": {
+            "source": "pointing",
+            "key": "touchpad.askFirst",
+            "eq": false
+          }
+        },
+        {
+          "type": "info",
+          "label": "$settings.touchpad.enabled.label",
+          "value": "$settings.touchpad.enabled.onlyPointer",
+          "condition": {
+            "source": "pointing",
+            "key": "touchpad.askFirst",
+            "eq": true
+          },
+          "action": {
+            "id": "touchpad.off",
+            "label": "$settings.touchpad.enabled.turnOff",
+            "source": "pointing"
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.touchpad.disable_with_mouse",
+          "label": "$settings.touchpad.disableWithMouse.label",
+          "description": "$settings.touchpad.disableWithMouse.description",
+          "info": "$settings.touchpad.disableWithMouse.info",
+          "default": false,
+          "advanced": true
+        },
+        {
+          "type": "toggle",
+          "key": "input.touchpad.disable_with_external_touchpad",
+          "label": "$settings.touchpad.disableWithExternal.label",
+          "default": false,
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.touchpad.disable_with_mouse",
+            "eq": true
+          },
+          "disabledReason": "$settings.touchpad.disableWithExternal.disabledReason"
+        },
+        {
+          "type": "info",
+          "label": "$settings.touchpad.detected.label",
+          "value": "$settings.touchpad.detected.description",
+          "advanced": true
+        },
+        {
+          "type": "list",
+          "source": "pointing",
+          "key": "touchpads",
+          "label": "",
+          "itemActions": [
+            {
+              "id": "measure",
+              "label": "$settings.touchpad.detected.measure"
+            },
+            {
+              "id": "measure.again",
+              "label": "$settings.touchpad.detected.measureAgain"
+            },
+            {
+              "id": "forget",
+              "label": "$settings.touchpad.detected.forget"
+            }
+          ],
+          "emptyText": "$settings.touchpad.detected.none",
+          "loadingText": "$settings.touchpad.detected.loading",
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.pointer",
+      "controls": [
+        {
+          "type": "slider",
+          "key": "input.touchpad.speed",
+          "label": "$settings.pointing.speed.label",
+          "min": -1,
+          "max": 1,
+          "step": 0.05,
+          "default": 0,
+          "labels": [
+            "$settings.pointing.speed.slow",
+            "$settings.pointing.speed.fast"
+          ],
+          "commitOn": "release",
+          "readout": false
+        },
+        {
+          "type": "info",
+          "label": "",
+          "source": "pointing",
+          "value": "$settings.pointing.speed.factor",
+          "values": {
+            "factor": "speedFactor.touchpad"
+          },
+          "condition": {
+            "key": "input.touchpad.acceleration.profile",
+            "in": [
+              "soft",
+              "progressive",
+              "precise",
+              "custom"
+            ]
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.touchpad.gesturesFollow",
+          "condition": {
+            "key": "input.touchpad.speed",
+            "ne": 0
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.touchpad.acceleration.profile",
+          "label": "$settings.pointing.acceleration.label",
+          "description": "$settings.pointing.acceleration.description",
+          "info": "$settings.touchpad.acceleration.info",
+          "default": "standard",
+          "options": [
+            {
+              "value": "none",
+              "label": "$settings.pointing.acceleration.none"
+            },
+            {
+              "value": "standard",
+              "label": "$settings.pointing.acceleration.standard"
+            },
+            {
+              "value": "soft",
+              "label": "$settings.pointing.acceleration.soft"
+            },
+            {
+              "value": "progressive",
+              "label": "$settings.pointing.acceleration.progressive"
+            },
+            {
+              "value": "precise",
+              "label": "$settings.pointing.acceleration.precise"
+            },
+            {
+              "value": "custom",
+              "label": "$settings.pointing.acceleration.custom"
+            }
+          ],
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.touchpad.measureFirst",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "measure.unmeasured"
+          },
+          "condition": {
+            "all": [
+              {
+                "key": "input.touchpad.acceleration.profile",
+                "in": [
+                  "soft",
+                  "progressive",
+                  "precise",
+                  "custom"
+                ]
+              },
+              {
+                "source": "pointing",
+                "key": "measure.unmeasured",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "measure.active",
+                "eq": false
+              }
+            ]
+          },
+          "action": {
+            "id": "measure.next",
+            "label": "$settings.touchpad.measureNow",
+            "source": "pointing"
+          },
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.touchpad.measureFailed",
+          "condition": {
+            "source": "pointing",
+            "key": "measure.problem",
+            "in": [
+              "implausible",
+              "refused"
+            ]
+          },
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.touchpad.measureCustom",
+          "condition": {
+            "source": "pointing",
+            "key": "measure.problem",
+            "eq": "customFile"
+          },
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.touchpad.measuring",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "measure.pad"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "measure.active",
+            "eq": true
+          },
+          "action": {
+            "id": "measure.cancel",
+            "label": "$settings.touchpad.measureCancel",
+            "source": "pointing"
+          },
+          "advanced": true
+        },
+        {
+          "type": "pointer_test",
+          "device": "touchpad",
+          "source": "pointing",
+          "measureOnly": true,
+          "label": "",
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.touchpad.gesturesFollow",
+          "condition": {
+            "all": [
+              {
+                "key": "input.touchpad.acceleration.profile",
+                "in": [
+                  "soft",
+                  "progressive",
+                  "precise",
+                  "custom"
+                ]
+              },
+              {
+                "key": "input.touchpad.speed",
+                "eq": 0
+              }
+            ]
+          },
+          "advanced": true
+        },
+        {
+          "type": "accel_curve",
+          "key": "input.touchpad",
+          "device": "touchpad",
+          "label": "",
+          "resolutionFrom": {
+            "source": "pointing",
+            "key": "touchpad.graphResolution"
+          },
+          "advanced": true
+        },
+        {
+          "type": "page",
+          "id": "touchpad-curve",
+          "label": "$settings.pointing.editCurve.label",
+          "icon": "chart-line",
+          "sections": [
+            {
+              "title": "",
+              "controls": [
+                {
+                  "type": "accel_curve",
+                  "key": "input.touchpad",
+                  "device": "touchpad",
+                  "label": "",
+                  "editor": true,
+                  "resolutionFrom": {
+                    "source": "pointing",
+                    "key": "touchpad.graphResolution"
+                  }
+                }
+              ]
+            }
+          ],
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "title": "$settings.touchpad.section.tap",
+      "controls": [
+        {
+          "type": "toggle",
+          "key": "input.touchpad.tap_to_click",
+          "label": "$settings.touchpad.tapToClick.label",
+          "description": "$settings.touchpad.tapToClick.description",
+          "default": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.tap_to_click"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.tap_to_click",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.tap_to_click",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.tap_to_click",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.tap_to_click",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.touchpad.secondary_click",
+          "label": "$settings.touchpad.secondaryClick.label",
+          "info": "$settings.touchpad.secondaryClick.info",
+          "default": "two_fingers",
+          "options": [
+            {
+              "value": "two_fingers",
+              "label": "$settings.touchpad.secondaryClick.twoFingers"
+            },
+            {
+              "value": "corner",
+              "label": "$settings.touchpad.secondaryClick.corner"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.secondary_click"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.secondary_click",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.secondary_click",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.secondary_click",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.secondary_click",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.touchpad.tap_button_map",
+          "label": "$settings.touchpad.tapButtonMap.label",
+          "default": "secondary",
+          "advanced": true,
+          "condition": {
+            "source": "pointing",
+            "key": "present.clickpad",
+            "eq": true
+          },
+          "enabledWhen": {
+            "key": "input.touchpad.tap_to_click",
+            "eq": true
+          },
+          "disabledReason": "$settings.touchpad.needsTap",
+          "options": [
+            {
+              "value": "secondary",
+              "label": "$settings.touchpad.tapButtonMap.secondary"
+            },
+            {
+              "value": "middle",
+              "label": "$settings.touchpad.tapButtonMap.middle"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.tap_button_map"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.clickpad",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.tap_button_map",
+                "ne": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.tap_button_map",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "present.clickpad",
+                "eq": true
+              },
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.tap_button_map",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.tap_button_map",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.touchpad.tap_and_drag",
+          "label": "$settings.touchpad.tapAndDrag.label",
+          "description": "$settings.touchpad.tapAndDrag.description",
+          "default": true,
+          "advanced": true,
+          "enabledWhen": {
+            "key": "input.touchpad.tap_to_click",
+            "eq": true
+          },
+          "disabledReason": "$settings.touchpad.needsTap"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.tap_and_drag"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.tap_and_drag",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.tap_and_drag",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.tap_and_drag",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.tap_and_drag",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.touchpad.drag_lock",
+          "label": "$settings.touchpad.dragLock.label",
+          "default": 0,
+          "advanced": true,
+          "enabledWhen": {
+            "all": [
+              {
+                "key": "input.touchpad.tap_to_click",
+                "eq": true
+              },
+              {
+                "key": "input.touchpad.tap_and_drag",
+                "eq": true
+              }
+            ]
+          },
+          "disabledReason": "$settings.touchpad.dragLock.disabledReason",
+          "options": [
+            {
+              "value": 0,
+              "label": "$settings.touchpad.dragLock.off"
+            },
+            {
+              "value": 1,
+              "label": "$settings.touchpad.dragLock.moment"
+            },
+            {
+              "value": 2,
+              "label": "$settings.touchpad.dragLock.sticky"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.drag_lock"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.drag_lock",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.drag_lock",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.drag_lock",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.drag_lock",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "input.touchpad.disable_while_typing",
+          "label": "$settings.touchpad.disableWhileTyping.label",
+          "description": "$settings.touchpad.disableWhileTyping.description",
+          "default": true,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.advancedNotice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.disable_while_typing"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.disable_while_typing",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.disable_while_typing",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.disable_while_typing",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.disable_while_typing",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.touchpad.left_handed",
+          "label": "$settings.pointing.primaryButton.label",
+          "default": "mouse",
+          "advanced": true,
+          "options": [
+            {
+              "value": "mouse",
+              "label": "$settings.touchpad.primaryButton.asMouse"
+            },
+            {
+              "value": "left",
+              "label": "$settings.pointing.primaryButton.left"
+            },
+            {
+              "value": "right",
+              "label": "$settings.pointing.primaryButton.right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.scrolling",
+      "controls": [
+        {
+          "type": "segmented",
+          "key": "input.touchpad.natural_scroll",
+          "label": "$settings.pointing.scrollDirection.label",
+          "info": "$settings.touchpad.scrollDirection.info",
+          "default": true,
+          "options": [
+            {
+              "value": false,
+              "label": "$settings.pointing.scrollDirection.classic"
+            },
+            {
+              "value": true,
+              "label": "$settings.pointing.scrollDirection.natural"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.natural_scroll"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.natural_scroll",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.natural_scroll",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.natural_scroll",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.natural_scroll",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "key": "input.touchpad.scroll_speed",
+          "label": "$settings.pointing.scrollSpeed.label",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "format": "percent",
+          "default": 0.7,
+          "commitOn": "release"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.scroll_speed"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.scroll_speed",
+            "ne": null
+          }
+        },
+        {
+          "type": "action",
+          "source": "pointing",
+          "id": "takeBack.touchpad.scroll_speed",
+          "label": "$settings.pointing.takeBack.label",
+          "description": "$settings.pointing.takeBack.description",
+          "confirm": {
+            "title": "$settings.pointing.takeBack.confirm.title",
+            "body": "$settings.pointing.takeBack.confirm.body",
+            "confirmLabel": "$settings.pointing.takeBack.confirm.label"
+          },
+          "condition": {
+            "all": [
+              {
+                "source": "pointing",
+                "key": "custom.touchpad.scroll_speed",
+                "ne": null
+              },
+              {
+                "source": "pointing",
+                "key": "takeBack.touchpad.scroll_speed",
+                "eq": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "segmented",
+          "key": "input.touchpad.scroll_method",
+          "label": "$settings.touchpad.scrollMethod.label",
+          "default": "two_fingers",
+          "advanced": true,
+          "options": [
+            {
+              "value": "two_fingers",
+              "label": "$settings.touchpad.scrollMethod.twoFingers"
+            },
+            {
+              "value": "edge",
+              "label": "$settings.touchpad.scrollMethod.edge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "$settings.touchpad.section.gestures",
+      "controls": [
+        {
+          "type": "link",
+          "label": "$settings.touchpad.gesturesLink",
+          "page": "gestures"
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.more",
+      "controls": [
+        {
+          "type": "link",
+          "label": "$settings.mouse.pointerLink",
+          "page": "pointer"
+        }
+      ]
+    },
+    {
+      "title": "$settings.pointing.section.try",
+      "controls": [
+        {
+          "type": "pointer_test",
+          "device": "touchpad",
+          "label": ""
+        }
+      ],
+      "advanced": true
+    }
+  ]
+}

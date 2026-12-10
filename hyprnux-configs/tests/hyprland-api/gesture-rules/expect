@@ -1,0 +1,10 @@
+probes 9
+error Previous HORIZONTAL shadows new RIGHT
+error Can't remove a non-existent gesture
+error action callback table must define at least one of start, update, end, or finish
+error Previous SWIPE shadows new LEFT
+error Previous SWIPE shadows new VERTICAL
+error Previous PINCH shadows new PINCH_IN
+error Previous PINCH shadows new PINCH_OUT
+error Previous LEFT shadows new LEFT
+error Can't remove a non-existent gesture

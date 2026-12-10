@@ -1,0 +1,22 @@
+# Hyprnux: applies the desktop modes once Settings saved them. Settings writes
+# ~/.config/hypr/hyprnux/window-modes.lua itself (the Window modes page's provider only transforms
+# bytes, before the write), and Hyprland does not watch that file (the base reads it with
+# loadfile; only the main file and the require'd ones are watched), so the unit watches it
+# (inotify: no timer, no polling) and starts hyprnux-window-modes.service, which reloads the config
+# through the same call as the other pages of hyprnux-configs. %E is the user's config folder.
+# The trigger limit is off so this unit never fails from a burst of saves: there is nothing to
+# reset, and the next save acts as the last one (hyprnux-session.target.wants/ links it).
+# No After=graphical-session.target: a path unit is ordered before paths.target, hence before
+# graphical-session.target, so that After= would close an ordering cycle and systemd would drop
+# the start of this unit, which would stay dead.
+[Unit]
+Description=Apply the desktop modes when Settings saves them
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%E/hypr/hyprnux/window-modes.lua
+TriggerLimitIntervalSec=0
+Unit=hyprnux-window-modes.service
+
+[Install]
+WantedBy=hyprnux-session.target

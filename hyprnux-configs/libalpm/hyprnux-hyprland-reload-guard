@@ -1,0 +1,165 @@
+#!/bin/bash
+# Hyprnux's pacman reload guard: while a transaction replaces files the base config loads, config
+# autoreload is paused in every running Hyprland session; afterwards each session reloads once.
+#   hyprnux-hyprland-reload-guard pause     10-hyprnux-hyprland-reload-guard-pause.hook (PreTransaction)
+#   hyprnux-hyprland-reload-guard resume    90-hyprnux-hyprland-reload-guard-resume.hook (PostTransaction)
+# hyprctl runs as the owner of each session's runtime directory, under a time limit. Best effort: a
+# session it cannot reach is skipped with one line on stderr, and once its argument is valid it
+# always exits 0, so a hook never fails a transaction.
+# HYPRNUX_RUN_DIR (tests only): where the per-user runtime directories are (default /run/user).
+# HYPRNUX_GUARD_LIMITS (tests only): the three limits below, in seconds (default "2 10 30").
+set -euo pipefail
+
+readonly SELF=${0##*/}
+# A Lua config has no `hyprctl keyword`: options change through eval. The immediate prop refresh
+# drops Hyprland's inotify watches before eval answers, instead of at its next idle.
+readonly PAUSE='hl.config({ misc = { disable_autoreload = true } }); hl.exec_scheduled_prop_refresh_immediately()'
+# Autoreload comes back before the reload: a reload stopped by a syntax error in the main file
+# keeps every runtime value, the pause included. A reload that runs replaces it with the config's.
+readonly RESUME='hl.config({ misc = { disable_autoreload = false } }); hl.exec_scheduled_prop_refresh_immediately()'
+# eval's answer from a hyprlang (.conf) session, which loads none of the guarded files.
+readonly NOT_LUA='eval is only supported with the lua config manager'
+# Everything in a runtime directory is its user's to make, the socket's answers included, so what
+# one user's files can cost a transaction is bounded: reading a session's lock, one hyprctl call
+# (hyprctl's own 5 s limit is per read: a socket that trickles bytes would hold it forever), and all
+# of one user's sessions together.
+read -r LOCK_LIMIT CALL_LIMIT USER_LIMIT <<<"${HYPRNUX_GUARD_LIMITS:-2 10 30}"
+
+case ${1:-} in
+    pause | resume) mode=$1 ;;
+    *)
+        echo "usage: $SELF pause|resume" >&2
+        exit 2
+        ;;
+esac
+trap 'exit 0' EXIT
+
+log() { printf '%s: %s\n' "$SELF" "$*" >&2; }
+
+export PATH=${PATH:-/usr/bin} LC_ALL=C
+# pacstrap and arch-chroot bind the host's /run into the new root: its sessions are not this root's.
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet --chroot 2>/dev/null; then
+    log "running in a chroot, nothing to $mode"
+    exit 0
+fi
+if ! command -v hyprctl >/dev/null 2>&1; then
+    log "hyprctl not found, nothing to $mode"
+    exit 0
+fi
+
+# Runs a command as a session's owner (through setpriv when root), killed once it outlives `limit`
+# seconds, stopped or not: timeout follows its SIGTERM with a SIGCONT, and sends SIGKILL 2 s later.
+as_owner() {   # limit uid gid command...
+    local limit=$1 uid=$2 gid=$3
+    shift 3
+    local priv=()
+    if [[ $EUID -eq 0 && $uid != 0 ]]; then priv=(setpriv --reuid="$uid" --regid="$gid" --clear-groups --); fi
+    timeout --kill-after=2 "$limit" "${priv[@]}" "$@"
+}
+
+# One hyprctl call to a session, as its owner, with nothing else inherited. Sets `reply` (the first
+# 4 KiB it printed, trailing newlines dropped) and `rc` (its exit status; 124 or 137: out of time).
+session_hyprctl() {   # uid gid runtime_dir signature hyprctl-args...
+    local uid=$1 gid=$2 runtime=$3 sig=$4 out
+    shift 4
+    out=$(as_owner "$CALL_LIMIT" "$uid" "$gid" env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$runtime" \
+        hyprctl --instance "$sig" "$@" 2>&1 | head -c 4096 | tr -d '\0'; printf '\n%s' "${PIPESTATUS[0]}")
+    rc=${out##*$'\n'}
+    reply=${out%$'\n'*}
+    while [[ $reply == *$'\n' ]]; do reply=${reply%$'\n'}; done
+}
+
+timed_out() { [[ $1 == 124 || $1 == 137 ]]; }
+
+# The first line of a reply, printable ASCII only and at most 200 characters: it comes from a
+# user's socket and goes to the admin's terminal and pacman's log.
+first_line() {
+    local line=${1%%$'\n'*}
+    line=${line//[^[:print:]]/?}
+    printf '%s' "${line:0:200}"
+}
+
+pause_session() {   # label uid gid runtime_dir signature
+    local label=$1 reply rc
+    shift
+    session_hyprctl "$@" eval "$PAUSE"
+    if [[ $rc -eq 0 && $reply == ok ]]; then
+        log "$label: autoreload paused"
+    elif [[ $reply == "$NOT_LUA" ]]; then
+        log "$label: hyprlang config, nothing to pause"
+    elif timed_out "$rc"; then
+        log "$label: not paused (no answer within $CALL_LIMIT s)"
+    else
+        log "$label: not paused (exit $rc: $(first_line "$reply"))"
+    fi
+}
+
+resume_session() {   # label uid gid runtime_dir signature
+    local label=$1 reply rc
+    shift
+    session_hyprctl "$@" eval "$RESUME"
+    if timed_out "$rc"; then
+        log "$label: no answer within $CALL_LIMIT s, skipped"
+        return 0
+    fi
+    case $rc in
+        4 | 6)   # hyprctl: no connection (4), no answer to a read within 5 s (6)
+            log "$label: unreachable, skipped ($(first_line "$reply"))"
+            return 0
+            ;;
+    esac
+    if [[ $reply == "$NOT_LUA" ]]; then
+        log "$label: hyprlang config, not reloaded"
+        return 0
+    fi
+    if [[ $rc -ne 0 || $reply != ok ]]; then
+        log "$label: autoreload not re-enabled (exit $rc: $(first_line "$reply")), reloading anyway"
+    fi
+    session_hyprctl "$@" reload
+    if [[ $rc -eq 0 && $reply == ok ]]; then
+        log "$label: reloaded"
+    elif timed_out "$rc"; then
+        log "$label: reload not answered within $CALL_LIMIT s"
+    else
+        log "$label: reload failed (exit $rc: $(first_line "$reply"))"
+    fi
+}
+
+declare -A user_start=() user_over=()
+shopt -s nullglob
+for sock in "${HYPRNUX_RUN_DIR:-/run/user}"/*/hypr/*/.socket.sock; do
+    instance=${sock%/.socket.sock}
+    sig=${instance##*/}
+    runtime=${instance%/hypr/*}
+    # Hyprland's instance signature is <commit>_<time>_<random>; hyprctl --instance takes anything
+    # else as an index.
+    [[ $sig =~ ^[[:alnum:]]*_[0-9]+_[0-9]+$ ]] || continue
+    if ! owner=$(stat -c '%u %g' -- "$runtime" 2>/dev/null); then
+        log "$sig: cannot read the owner of $runtime, skipped"
+        continue
+    fi
+    uid=${owner% *}
+    gid=${owner#* }
+    [[ -n ${user_start[$uid]:-} ]] || user_start[$uid]=$SECONDS
+    if ((SECONDS - user_start[$uid] >= USER_LIMIT)); then
+        [[ -n ${user_over[$uid]:-} ]] || log "uid $uid: its sessions took $USER_LIMIT s, the others are skipped"
+        user_over[$uid]=1
+        continue
+    fi
+    # A running session: its lock (read as its owner, first bytes only) names a live Hyprland
+    # process of that user. A crash leaves the directory behind.
+    lock=$(as_owner "$LOCK_LIMIT" "$uid" "$gid" head -c 64 -- "$instance/hyprland.lock" 2>/dev/null | tr -d '\0') || true
+    pid=${lock%%$'\n'*}
+    [[ $pid =~ ^[0-9]+$ ]] || continue
+    [[ $(stat -c %u -- "/proc/$pid" 2>/dev/null) == "$uid" ]] || continue
+    comm=
+    read -r comm 2>/dev/null <"/proc/$pid/comm" || true
+    [[ $comm == Hyprland ]] || continue
+
+    label="uid $uid, $sig"
+    if [[ $uid != "$EUID" && $EUID -ne 0 ]]; then
+        log "$label: another user's session needs root, skipped"
+        continue
+    fi
+    "${mode}_session" "$label" "$uid" "$gid" "$runtime" "$sig"
+done

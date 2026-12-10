@@ -1,0 +1,1334 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "app": "org.hyprnux.settings",
+  "id": "gestures",
+  "name": "$settings.gestures.name",
+  "icon": "hand-swipe-right",
+  "category": "Hardware",
+  "order": 133,
+  "group": "$settings.pointing.group",
+  "groupIcon": "cursor-click",
+  "store": "hyprland",
+  "condition": {
+    "all": [
+      {
+        "present": {
+          "compositor": "hyprland"
+        }
+      },
+      {
+        "source": "pointing",
+        "key": "present.touchpad",
+        "eq": true
+      }
+    ]
+  },
+  "sections": [
+    {
+      "title": "$settings.touchpad.section.gestures",
+      "controls": [
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.gestures.header"
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "gestures",
+          "key": "problem",
+          "values": {
+            "problems": "problems"
+          },
+          "options": [
+            {
+              "value": "noBase",
+              "label": "$settings.gestures.problem.noBase"
+            },
+            {
+              "value": "foreignFile",
+              "label": "$settings.gestures.problem.foreignFile"
+            },
+            {
+              "value": "writeFailed",
+              "label": "$settings.gestures.problem.writeFailed"
+            },
+            {
+              "value": "noHome",
+              "label": "$settings.gestures.problem.noHome"
+            },
+            {
+              "value": "duplicate",
+              "label": "$settings.gestures.problem.duplicate"
+            },
+            {
+              "value": "reloadFailed",
+              "label": "$settings.gestures.problem.reloadFailed"
+            },
+            {
+              "value": "refused",
+              "label": "$settings.gestures.problem.refused"
+            },
+            {
+              "value": "unexpected",
+              "label": "$settings.gestures.problem.unexpected"
+            }
+          ],
+          "condition": {
+            "source": "gestures",
+            "key": "problem",
+            "ne": ""
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.gestures.custom",
+          "nameFrom": {
+            "source": "gestures",
+            "key": "custom"
+          },
+          "condition": {
+            "source": "gestures",
+            "key": "custom",
+            "ne": null
+          }
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$settings.gestures.noShell",
+          "condition": {
+            "source": "gestures",
+            "key": "noShell",
+            "eq": true
+          }
+        },
+        {
+          "type": "link",
+          "label": "$settings.gestures.shortcutOff",
+          "page": "keyboard-shortcuts",
+          "condition": {
+            "source": "gestures",
+            "key": "shortcutOff",
+            "eq": true
+          }
+        },
+        {
+          "type": "list",
+          "source": "gestures",
+          "key": "gestures",
+          "label": "$settings.gestures.list.label",
+          "itemToggle": {
+            "action": "enable"
+          },
+          "itemActions": [
+            {
+              "id": "fix.direction",
+              "label": "$settings.gestures.fix.direction"
+            },
+            {
+              "id": "fix.fingers",
+              "label": "$settings.gestures.fix.fingers"
+            },
+            {
+              "id": "tapToClick",
+              "label": "$settings.gestures.fix.tapToClick"
+            },
+            {
+              "id": "addSuper",
+              "label": "$settings.gestures.fix.addSuper"
+            },
+            {
+              "id": "edit-setup",
+              "label": "$settings.gestures.edit",
+              "style": "icon",
+              "icon": "pencil-simple"
+            },
+            {
+              "id": "duplicate",
+              "label": "$settings.gestures.duplicate",
+              "style": "icon",
+              "icon": "copy"
+            },
+            {
+              "id": "delete",
+              "label": "$settings.gestures.delete",
+              "style": "icon",
+              "icon": "trash",
+              "confirm": {
+                "title": "$settings.gestures.deleteConfirm.title",
+                "body": "$settings.gestures.deleteConfirm.body",
+                "confirmLabel": "$settings.gestures.deleteConfirm.label"
+              }
+            }
+          ],
+          "forms": {
+            "edit": {
+              "submitLabel": "$settings.gestures.form.save",
+              "controls": [
+                {
+                  "type": "segmented",
+                  "key": "fingers",
+                  "label": "$settings.gestures.form.fingers",
+                  "description": "$settings.gestures.form.fingersHelp",
+                  "default": "3",
+                  "options": [
+                    {
+                      "value": "2",
+                      "label": "$settings.gestures.form.fingers2"
+                    },
+                    {
+                      "value": "3",
+                      "label": "$settings.gestures.form.fingers3"
+                    },
+                    {
+                      "value": "4",
+                      "label": "$settings.gestures.form.fingers4"
+                    },
+                    {
+                      "value": "5",
+                      "label": "$settings.gestures.form.fingers5"
+                    }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "direction",
+                  "label": "$settings.gestures.form.direction",
+                  "default": "up",
+                  "options": [
+                    {
+                      "value": "up",
+                      "label": "$settings.gestures.direction.up"
+                    },
+                    {
+                      "value": "down",
+                      "label": "$settings.gestures.direction.down"
+                    },
+                    {
+                      "value": "left",
+                      "label": "$settings.gestures.direction.left"
+                    },
+                    {
+                      "value": "right",
+                      "label": "$settings.gestures.direction.right"
+                    },
+                    {
+                      "value": "horizontal",
+                      "label": "$settings.gestures.direction.horizontal"
+                    },
+                    {
+                      "value": "vertical",
+                      "label": "$settings.gestures.direction.vertical"
+                    },
+                    {
+                      "value": "any",
+                      "label": "$settings.gestures.direction.any"
+                    },
+                    {
+                      "value": "pinch_close",
+                      "label": "$settings.gestures.direction.pinch_close"
+                    },
+                    {
+                      "value": "pinch_open",
+                      "label": "$settings.gestures.direction.pinch_open"
+                    },
+                    {
+                      "value": "pinch",
+                      "label": "$settings.gestures.direction.pinch"
+                    }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "action",
+                  "label": "$settings.gestures.form.action",
+                  "default": "move",
+                  "options": [
+                    {
+                      "value": "move",
+                      "label": "$settings.gestures.action.move"
+                    },
+                    {
+                      "value": "resize",
+                      "label": "$settings.gestures.action.resize"
+                    },
+                    {
+                      "value": "fullscreen",
+                      "label": "$settings.gestures.action.fullscreen"
+                    },
+                    {
+                      "value": "maximize",
+                      "label": "$settings.gestures.action.maximize"
+                    },
+                    {
+                      "value": "float",
+                      "label": "$settings.gestures.action.float"
+                    },
+                    {
+                      "value": "close",
+                      "label": "$settings.gestures.action.close"
+                    },
+                    {
+                      "value": "workspace",
+                      "label": "$settings.gestures.action.workspace"
+                    },
+                    {
+                      "value": "special",
+                      "label": "$settings.gestures.action.special"
+                    },
+                    {
+                      "value": "scroll_move",
+                      "label": "$settings.gestures.action.scroll_move"
+                    },
+                    {
+                      "value": "zoom",
+                      "label": "$settings.gestures.action.zoom"
+                    },
+                    {
+                      "value": "shortcut",
+                      "label": "$settings.gestures.action.shortcut"
+                    },
+                    {
+                      "value": "page_back",
+                      "label": "$settings.gestures.action.page_back"
+                    },
+                    {
+                      "value": "page_forward",
+                      "label": "$settings.gestures.action.page_forward"
+                    },
+                    {
+                      "value": "volume",
+                      "label": "$settings.gestures.action.volume"
+                    },
+                    {
+                      "value": "brightness",
+                      "label": "$settings.gestures.action.brightness"
+                    },
+                    {
+                      "value": "command",
+                      "label": "$settings.gestures.action.command"
+                    }
+                  ]
+                },
+                {
+                  "type": "segmented",
+                  "key": "floatMode",
+                  "label": "$settings.gestures.form.floatMode",
+                  "default": "toggle",
+                  "options": [
+                    {
+                      "value": "toggle",
+                      "label": "$settings.gestures.form.float.toggle"
+                    },
+                    {
+                      "value": "float",
+                      "label": "$settings.gestures.form.float.float"
+                    },
+                    {
+                      "value": "tile",
+                      "label": "$settings.gestures.form.float.tile"
+                    }
+                  ],
+                  "condition": {
+                    "key": "action",
+                    "eq": "float"
+                  }
+                },
+                {
+                  "type": "segmented",
+                  "key": "zoomMode",
+                  "label": "$settings.gestures.form.zoomMode",
+                  "default": "toggle",
+                  "options": [
+                    {
+                      "value": "toggle",
+                      "label": "$settings.gestures.form.zoom.toggle"
+                    },
+                    {
+                      "value": "mult",
+                      "label": "$settings.gestures.form.zoom.mult"
+                    },
+                    {
+                      "value": "live",
+                      "label": "$settings.gestures.form.zoom.live"
+                    }
+                  ],
+                  "condition": {
+                    "key": "action",
+                    "eq": "zoom"
+                  }
+                },
+                {
+                  "type": "number",
+                  "key": "zoomLevel",
+                  "label": "$settings.gestures.form.zoomLevel",
+                  "min": 1.1,
+                  "max": 10,
+                  "step": 0.1,
+                  "default": 2,
+                  "condition": {
+                    "all": [
+                      {
+                        "key": "action",
+                        "eq": "zoom"
+                      },
+                      {
+                        "key": "zoomMode",
+                        "ne": "live"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "workspace",
+                  "label": "$settings.gestures.form.workspace",
+                  "required": true,
+                  "optionsFrom": {
+                    "source": "gestures",
+                    "key": "workspaces"
+                  },
+                  "condition": {
+                    "key": "action",
+                    "eq": "special"
+                  }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "shortcut",
+                  "label": "$settings.gestures.form.shortcut",
+                  "required": true,
+                  "optionsFrom": {
+                    "source": "gestures",
+                    "key": "shortcuts"
+                  },
+                  "search": true,
+                  "condition": {
+                    "key": "action",
+                    "eq": "shortcut"
+                  }
+                },
+                {
+                  "type": "text",
+                  "key": "command",
+                  "label": "$settings.gestures.form.command",
+                  "required": true,
+                  "description": "$settings.gestures.form.commandHelp",
+                  "placeholder": "$settings.gestures.form.commandPlaceholder",
+                  "condition": {
+                    "key": "action",
+                    "eq": "command"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "modSuper",
+                  "label": "$settings.gestures.form.modSuper",
+                  "description": "$settings.gestures.form.modsHelp",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modAlt",
+                  "label": "$settings.gestures.form.modAlt",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modCtrl",
+                  "label": "$settings.gestures.form.modCtrl",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modShift",
+                  "label": "$settings.gestures.form.modShift",
+                  "advanced": true
+                },
+                {
+                  "type": "number",
+                  "key": "scale",
+                  "label": "$settings.gestures.form.scale",
+                  "description": "$settings.gestures.form.scaleHelp",
+                  "min": 0.5,
+                  "max": 2,
+                  "step": 0.1,
+                  "default": 1,
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "anyApp",
+                  "label": "$settings.gestures.form.anyApp",
+                  "advanced": true
+                }
+              ]
+            },
+            "add": {
+              "submitLabel": "$settings.gestures.form.add",
+              "controls": [
+                {
+                  "type": "dropdown",
+                  "key": "template",
+                  "label": "$settings.gestures.form.template",
+                  "default": "custom",
+                  "options": [
+                    {
+                      "value": "custom",
+                      "label": "$settings.gestures.template.custom"
+                    },
+                    {
+                      "value": "workspaces3",
+                      "label": "$settings.gestures.template.workspaces3"
+                    },
+                    {
+                      "value": "zoom2",
+                      "label": "$settings.gestures.template.zoom2"
+                    },
+                    {
+                      "value": "launcher4",
+                      "label": "$settings.gestures.template.launcher4"
+                    },
+                    {
+                      "value": "back3",
+                      "label": "$settings.gestures.template.back3"
+                    },
+                    {
+                      "value": "forward3",
+                      "label": "$settings.gestures.template.forward3"
+                    }
+                  ],
+                  "condition": {
+                    "key": "copy",
+                    "ne": true
+                  }
+                },
+                {
+                  "type": "segmented",
+                  "key": "fingers",
+                  "label": "$settings.gestures.form.fingers",
+                  "description": "$settings.gestures.form.fingersHelp",
+                  "default": "3",
+                  "options": [
+                    {
+                      "value": "2",
+                      "label": "$settings.gestures.form.fingers2"
+                    },
+                    {
+                      "value": "3",
+                      "label": "$settings.gestures.form.fingers3"
+                    },
+                    {
+                      "value": "4",
+                      "label": "$settings.gestures.form.fingers4"
+                    },
+                    {
+                      "value": "5",
+                      "label": "$settings.gestures.form.fingers5"
+                    }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "direction",
+                  "label": "$settings.gestures.form.direction",
+                  "default": "up",
+                  "options": [
+                    {
+                      "value": "up",
+                      "label": "$settings.gestures.direction.up"
+                    },
+                    {
+                      "value": "down",
+                      "label": "$settings.gestures.direction.down"
+                    },
+                    {
+                      "value": "left",
+                      "label": "$settings.gestures.direction.left"
+                    },
+                    {
+                      "value": "right",
+                      "label": "$settings.gestures.direction.right"
+                    },
+                    {
+                      "value": "horizontal",
+                      "label": "$settings.gestures.direction.horizontal"
+                    },
+                    {
+                      "value": "vertical",
+                      "label": "$settings.gestures.direction.vertical"
+                    },
+                    {
+                      "value": "any",
+                      "label": "$settings.gestures.direction.any"
+                    },
+                    {
+                      "value": "pinch_close",
+                      "label": "$settings.gestures.direction.pinch_close"
+                    },
+                    {
+                      "value": "pinch_open",
+                      "label": "$settings.gestures.direction.pinch_open"
+                    },
+                    {
+                      "value": "pinch",
+                      "label": "$settings.gestures.direction.pinch"
+                    }
+                  ]
+                },
+                {
+                  "type": "dropdown",
+                  "key": "action",
+                  "label": "$settings.gestures.form.action",
+                  "default": "move",
+                  "options": [
+                    {
+                      "value": "move",
+                      "label": "$settings.gestures.action.move"
+                    },
+                    {
+                      "value": "resize",
+                      "label": "$settings.gestures.action.resize"
+                    },
+                    {
+                      "value": "fullscreen",
+                      "label": "$settings.gestures.action.fullscreen"
+                    },
+                    {
+                      "value": "maximize",
+                      "label": "$settings.gestures.action.maximize"
+                    },
+                    {
+                      "value": "float",
+                      "label": "$settings.gestures.action.float"
+                    },
+                    {
+                      "value": "close",
+                      "label": "$settings.gestures.action.close"
+                    },
+                    {
+                      "value": "workspace",
+                      "label": "$settings.gestures.action.workspace"
+                    },
+                    {
+                      "value": "special",
+                      "label": "$settings.gestures.action.special"
+                    },
+                    {
+                      "value": "scroll_move",
+                      "label": "$settings.gestures.action.scroll_move"
+                    },
+                    {
+                      "value": "zoom",
+                      "label": "$settings.gestures.action.zoom"
+                    },
+                    {
+                      "value": "shortcut",
+                      "label": "$settings.gestures.action.shortcut"
+                    },
+                    {
+                      "value": "page_back",
+                      "label": "$settings.gestures.action.page_back"
+                    },
+                    {
+                      "value": "page_forward",
+                      "label": "$settings.gestures.action.page_forward"
+                    },
+                    {
+                      "value": "volume",
+                      "label": "$settings.gestures.action.volume"
+                    },
+                    {
+                      "value": "brightness",
+                      "label": "$settings.gestures.action.brightness"
+                    },
+                    {
+                      "value": "command",
+                      "label": "$settings.gestures.action.command"
+                    }
+                  ]
+                },
+                {
+                  "type": "segmented",
+                  "key": "floatMode",
+                  "label": "$settings.gestures.form.floatMode",
+                  "default": "toggle",
+                  "options": [
+                    {
+                      "value": "toggle",
+                      "label": "$settings.gestures.form.float.toggle"
+                    },
+                    {
+                      "value": "float",
+                      "label": "$settings.gestures.form.float.float"
+                    },
+                    {
+                      "value": "tile",
+                      "label": "$settings.gestures.form.float.tile"
+                    }
+                  ],
+                  "condition": {
+                    "key": "action",
+                    "eq": "float"
+                  }
+                },
+                {
+                  "type": "segmented",
+                  "key": "zoomMode",
+                  "label": "$settings.gestures.form.zoomMode",
+                  "default": "toggle",
+                  "options": [
+                    {
+                      "value": "toggle",
+                      "label": "$settings.gestures.form.zoom.toggle"
+                    },
+                    {
+                      "value": "mult",
+                      "label": "$settings.gestures.form.zoom.mult"
+                    },
+                    {
+                      "value": "live",
+                      "label": "$settings.gestures.form.zoom.live"
+                    }
+                  ],
+                  "condition": {
+                    "key": "action",
+                    "eq": "zoom"
+                  }
+                },
+                {
+                  "type": "number",
+                  "key": "zoomLevel",
+                  "label": "$settings.gestures.form.zoomLevel",
+                  "min": 1.1,
+                  "max": 10,
+                  "step": 0.1,
+                  "default": 2,
+                  "condition": {
+                    "all": [
+                      {
+                        "key": "action",
+                        "eq": "zoom"
+                      },
+                      {
+                        "key": "zoomMode",
+                        "ne": "live"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "workspace",
+                  "label": "$settings.gestures.form.workspace",
+                  "required": true,
+                  "optionsFrom": {
+                    "source": "gestures",
+                    "key": "workspaces"
+                  },
+                  "condition": {
+                    "key": "action",
+                    "eq": "special"
+                  }
+                },
+                {
+                  "type": "dropdown",
+                  "key": "shortcut",
+                  "label": "$settings.gestures.form.shortcut",
+                  "required": true,
+                  "optionsFrom": {
+                    "source": "gestures",
+                    "key": "shortcuts"
+                  },
+                  "search": true,
+                  "condition": {
+                    "key": "action",
+                    "eq": "shortcut"
+                  }
+                },
+                {
+                  "type": "text",
+                  "key": "command",
+                  "label": "$settings.gestures.form.command",
+                  "required": true,
+                  "description": "$settings.gestures.form.commandHelp",
+                  "placeholder": "$settings.gestures.form.commandPlaceholder",
+                  "condition": {
+                    "key": "action",
+                    "eq": "command"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "modSuper",
+                  "label": "$settings.gestures.form.modSuper",
+                  "description": "$settings.gestures.form.modsHelp",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modAlt",
+                  "label": "$settings.gestures.form.modAlt",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modCtrl",
+                  "label": "$settings.gestures.form.modCtrl",
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "modShift",
+                  "label": "$settings.gestures.form.modShift",
+                  "advanced": true
+                },
+                {
+                  "type": "number",
+                  "key": "scale",
+                  "label": "$settings.gestures.form.scale",
+                  "description": "$settings.gestures.form.scaleHelp",
+                  "min": 0.5,
+                  "max": 2,
+                  "step": 0.1,
+                  "default": 1,
+                  "advanced": true
+                },
+                {
+                  "type": "toggle",
+                  "key": "anyApp",
+                  "label": "$settings.gestures.form.anyApp",
+                  "advanced": true
+                }
+              ]
+            }
+          },
+          "footer": [
+            {
+              "label": "$settings.gestures.add",
+              "action": "add-setup",
+              "icon": "plus",
+              "style": "page",
+              "form": "add"
+            }
+          ],
+          "emptyText": "$settings.gestures.list.empty"
+        },
+        {
+          "type": "action",
+          "source": "gestures",
+          "id": "reset",
+          "label": "$settings.gestures.reset.label",
+          "confirm": {
+            "title": "$settings.gestures.reset.title",
+            "body": "$settings.gestures.reset.body",
+            "confirmLabel": "$settings.gestures.reset.confirm"
+          },
+          "condition": {
+            "source": "gestures",
+            "key": "changed",
+            "eq": true
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.gestures.section.drag",
+      "advanced": true,
+      "controls": [
+        {
+          "type": "segmented",
+          "key": "input.touchpad.drag_3fg",
+          "label": "$settings.gestures.drag.label",
+          "description": "$settings.gestures.drag.description",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "$settings.gestures.drag.off"
+            },
+            {
+              "value": 1,
+              "label": "$settings.gestures.drag.three"
+            },
+            {
+              "value": 2,
+              "label": "$settings.gestures.drag.four"
+            }
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "pointing",
+            "key": "custom.touchpad.drag_3fg"
+          },
+          "condition": {
+            "source": "pointing",
+            "key": "custom.touchpad.drag_3fg",
+            "ne": null
+          }
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "source": "gestures",
+          "key": "drag.pending",
+          "options": [
+            {
+              "value": 1,
+              "label": "$settings.gestures.drag.ask3"
+            },
+            {
+              "value": 2,
+              "label": "$settings.gestures.drag.ask4"
+            }
+          ],
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "ne": 0
+          }
+        },
+        {
+          "type": "list",
+          "source": "gestures",
+          "key": "drag.affected",
+          "label": "$settings.gestures.drag.affected",
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "ne": 0
+          }
+        },
+        {
+          "type": "action",
+          "source": "gestures",
+          "id": "drag.move",
+          "label": "$settings.gestures.drag.moveTo4",
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "eq": 1
+          }
+        },
+        {
+          "type": "action",
+          "source": "gestures",
+          "id": "drag.move",
+          "label": "$settings.gestures.drag.moveTo3",
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "eq": 2
+          }
+        },
+        {
+          "type": "action",
+          "source": "gestures",
+          "id": "drag.keep",
+          "label": "$settings.gestures.drag.keep",
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "ne": 0
+          }
+        },
+        {
+          "type": "action",
+          "source": "gestures",
+          "id": "drag.cancel",
+          "label": "$settings.gestures.drag.cancel",
+          "condition": {
+            "source": "gestures",
+            "key": "drag.pending",
+            "ne": 0
+          }
+        }
+      ]
+    },
+    {
+      "title": "$settings.gestures.section.workspaces",
+      "controls": [
+        {
+          "type": "slider",
+          "key": "gestures.swipe.distance",
+          "label": "$settings.gestures.swipe.distance",
+          "min": 100,
+          "max": 2000,
+          "step": 50,
+          "default": 700,
+          "commitOn": "release",
+          "suffix": " px",
+          "labels": [
+            "$settings.gestures.swipe.short",
+            "$settings.gestures.swipe.long"
+          ]
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "gestures",
+            "key": "custom.swipe.distance"
+          },
+          "condition": {
+            "source": "gestures",
+            "key": "custom.swipe.distance",
+            "ne": null
+          }
+        },
+        {
+          "type": "page",
+          "id": "gestures-fine",
+          "label": "$settings.gestures.fine",
+          "icon": "sliders",
+          "advanced": true,
+          "sections": [
+            {
+              "title": "",
+              "controls": [
+                {
+                  "type": "segmented",
+                  "key": "gestures.swipe.invert",
+                  "label": "$settings.gestures.swipe.invert",
+                  "default": true,
+                  "options": [
+                    {
+                      "value": true,
+                      "label": "$settings.gestures.swipe.invertFollow"
+                    },
+                    {
+                      "value": false,
+                      "label": "$settings.gestures.swipe.invertReverse"
+                    }
+                  ]
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.invert"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.invert",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "slider",
+                  "key": "gestures.swipe.cancel_ratio",
+                  "label": "$settings.gestures.swipe.cancel_ratio",
+                  "min": 0,
+                  "max": 1,
+                  "step": 0.05,
+                  "default": 0.2,
+                  "commitOn": "release",
+                  "format": "percent"
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.cancel_ratio"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.cancel_ratio",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "slider",
+                  "key": "gestures.swipe.min_speed_to_force",
+                  "label": "$settings.gestures.swipe.min_speed_to_force",
+                  "min": 0,
+                  "max": 200,
+                  "step": 1,
+                  "default": 5,
+                  "commitOn": "release",
+                  "minLabel": "$settings.gestures.swipe.never"
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.min_speed_to_force"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.min_speed_to_force",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.swipe.create_new",
+                  "label": "$settings.gestures.swipe.create_new",
+                  "default": true
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.create_new"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.create_new",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.swipe.forever",
+                  "label": "$settings.gestures.swipe.forever",
+                  "default": false
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.forever"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.forever",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.swipe.direction_lock",
+                  "label": "$settings.gestures.swipe.direction_lock",
+                  "default": true
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.direction_lock"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.direction_lock",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "slider",
+                  "key": "gestures.swipe.direction_lock_threshold",
+                  "label": "$settings.gestures.swipe.direction_lock_threshold",
+                  "min": 0,
+                  "max": 200,
+                  "step": 1,
+                  "default": 10,
+                  "commitOn": "release",
+                  "suffix": " px",
+                  "enabledWhen": {
+                    "key": "gestures.swipe.direction_lock",
+                    "eq": true
+                  },
+                  "disabledReason": "$settings.gestures.swipe.needsLock"
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.direction_lock_threshold"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.direction_lock_threshold",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.swipe.use_r",
+                  "label": "$settings.gestures.swipe.use_r",
+                  "default": false
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.swipe.use_r"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.swipe.use_r",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "slider",
+                  "key": "gestures.close_max_timeout",
+                  "label": "$settings.gestures.closeTimeout",
+                  "min": 10,
+                  "max": 2000,
+                  "step": 10,
+                  "default": 1000,
+                  "commitOn": "release",
+                  "suffix": " ms",
+                  "condition": {
+                    "source": "gestures",
+                    "key": "hasClose",
+                    "eq": true
+                  }
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.close_max_timeout"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.close_max_timeout",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.scrolling.snap_to_grid",
+                  "label": "$settings.gestures.scrolling.snapToGrid",
+                  "default": true,
+                  "description": "$settings.gestures.scrolling.only"
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.scrolling.snap_to_grid"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.scrolling.snap_to_grid",
+                    "ne": null
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "key": "gestures.scrolling.snap_cursor",
+                  "label": "$settings.gestures.scrolling.snapCursor",
+                  "default": true,
+                  "description": "$settings.gestures.scrolling.only"
+                },
+                {
+                  "type": "info",
+                  "variant": "warning",
+                  "label": "",
+                  "value": "$settings.pointing.custom.notice",
+                  "nameFrom": {
+                    "source": "gestures",
+                    "key": "custom.scrolling.snap_cursor"
+                  },
+                  "condition": {
+                    "source": "gestures",
+                    "key": "custom.scrolling.snap_cursor",
+                    "ne": null
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "$settings.gestures.section.touch",
+      "condition": {
+        "source": "pointing",
+        "key": "present.touchscreen",
+        "eq": true
+      },
+      "controls": [
+        {
+          "type": "toggle",
+          "key": "gestures.touch.enabled",
+          "label": "$settings.gestures.touch.enabled",
+          "default": false
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "gestures",
+            "key": "custom.touch.enabled"
+          },
+          "condition": {
+            "source": "gestures",
+            "key": "custom.touch.enabled",
+            "ne": null
+          }
+        },
+        {
+          "type": "toggle",
+          "key": "gestures.touch.invert",
+          "label": "$settings.gestures.touch.invert",
+          "default": false,
+          "advanced": true
+        },
+        {
+          "type": "info",
+          "variant": "warning",
+          "label": "",
+          "value": "$settings.pointing.custom.notice",
+          "nameFrom": {
+            "source": "gestures",
+            "key": "custom.touch.invert"
+          },
+          "condition": {
+            "source": "gestures",
+            "key": "custom.touch.invert",
+            "ne": null
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/sh
+# The Window modes page's provider (format hyprnux-window-modes) for Settings: a version 1 page's
+# provider entry names one program with no arguments, so this runs the utility's
+# `window-modes-provider` command (settings-provider/src/window_modes.rs). The page's own
+# `sha256` is this file's: the PKGBUILD's check() compares them.
+exec /usr/bin/hyprnux-hyprland-settings window-modes-provider

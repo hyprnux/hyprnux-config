@@ -1,0 +1,12 @@
+# Hyprnux's graphical session: Hyprland starts it once the session environment is exported
+# (defaults/session.lua of the base) and stops it on exit. Units join it through
+# hyprnux-session.target.wants/, so they never start under another desktop; mask one to turn it off.
+[Unit]
+Description=Hyprnux graphical session
+Documentation=man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+# A stop or restart of this target reaches graphical-session.target, so every unit PartOf= it ends
+# with the session, and a restart after a Hyprland crash brings them back with the new environment.
+PropagatesStopTo=graphical-session.target

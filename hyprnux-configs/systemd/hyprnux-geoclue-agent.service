@@ -1,0 +1,15 @@
+# Hyprnux: GeoClue's agent, which authorizes apps that ask for the location (night light, automatic
+# theme). Skipped when the geoclue package does not ship it.
+[Unit]
+Description=Geolocation agent (GeoClue)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/usr/lib/geoclue-2.0/demos/agent
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/geoclue-2.0/demos/agent
+Restart=on-failure
+
+[Install]
+WantedBy=hyprnux-session.target

@@ -1,0 +1,49 @@
+# Hyprnux's prompt (pills), fish's default in a graphical terminal (vendor_conf.d/hyprnux.fish).
+# Top line: where you are, in an accent pill (folder icon and path), then how long the last
+# command took when it took over 2 s, in a grey pill. Bottom line: a full triangle, in the accent,
+# red after an error. On its right: the git branch, in a green pill
+# (only the branch; fish hides it when the line is too narrow). A finished command's prompt keeps
+# only the triangle.
+# Every color is one of the terminal's 16 (blue = the accent): the prompt follows foot's Hyprnux
+# colors, dark or light. The pill ends and icons come from JetBrainsMono Nerd Font, foot's font.
+add_newline = false
+format = "$username$hostname$directory$cmd_duration$line_break$character"
+right_format = "$git_branch"
+
+[character]
+success_symbol = "[](bold blue)"
+error_symbol = "[](bold red)"
+vimcmd_symbol = "[](bold green)"
+
+[username]
+# Shown only for root or over ssh.
+style_user = "bold fg:black bg:yellow"
+style_root = "bold fg:black bg:red"
+format = "[](fg:yellow)[ $user]($style)"
+
+[hostname]
+# Shown only over ssh.
+style = "bold fg:black bg:yellow"
+format = "[@$hostname]($style)[](fg:yellow) "
+
+[directory]
+style = "bold fg:black bg:blue"
+home_symbol = "~"
+truncation_length = 3
+truncate_to_repo = true
+truncation_symbol = "…/"
+read_only = " 󰌾"
+read_only_style = "bold fg:black bg:blue"
+format = "[](fg:blue)[󰉋 $path]($style)[$read_only]($read_only_style)[](fg:blue) "
+# In a git repository: the path from the repository's folder.
+repo_root_format = "[](fg:blue)[󰉋 $repo_root$path]($style)[$read_only]($read_only_style)[](fg:blue) "
+repo_root_style = "bold fg:black bg:blue"
+
+[git_branch]
+style = "bold fg:black bg:green"
+format = "[](fg:green)[ $branch]($style)[](fg:green)"
+
+[cmd_duration]
+min_time = 2000
+style = "bold fg:black bg:bright-black"
+format = "[](fg:bright-black)[ $duration]($style)[](fg:bright-black)"

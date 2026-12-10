@@ -1,0 +1,30 @@
+{
+ "about": [
+  "How the shell reads ~/.config/hyprnux/special-workspaces.json, the file Settings writes, to show each special workspace's name and icon.",
+  "`file` is the JSON document as stored. `shown` is what is shown for it, one entry per workspace, sorted by key: `key` is the Hyprland name, `name` what it is called on screen, `icon` a name of the Phosphor icon library, or null for the default icon.",
+  "A `version` other than the number 1 means the whole file is ignored: nothing is shown. No `version` reads as 1.",
+  "A workspace under a key that is not 1 to 24 of a-z, 0-9 and - starting with a letter, or is `special`, is left out.",
+  "A workspace's name is its `name` field when that is text of 1 to 40 characters (characters, not bytes) with no control character and not only whitespace; else its key. The name is trimmed only to test it: if `name.trim()` is empty the key is shown, otherwise the name is kept exactly as stored, untrimmed. A `label` field is not the name.",
+  "Its icon is its `icon` field when that is the name of an icon of the Phosphor library (the same names as hyprnux-ui's `IconName`); absent, null, not text or unknown, it is null, which the shell draws as its default icon.",
+  "Settings' tests read this file too: its reader gives each case's names, a test helper its icons by the rule above, and its writer makes the file of the case \"a file as Settings writes it\". The Hyprland settings utility's tests (settings-provider/src/special_workspaces/) read each case's keys and names, not its icons.",
+  "These cases are offered to the shell's reader (not wired yet)."
+ ],
+ "cases": [
+  {"name": "a file as Settings writes it", "file": {"version": 1, "workspaces": {"term": {"name": "Terminal", "icon": "terminal"}, "notes": {"name": "Notes", "icon": "note"}}}, "shown": [{"key": "notes", "name": "Notes", "icon": "note"}, {"key": "term", "name": "Terminal", "icon": "terminal"}]},
+  {"name": "an unknown version is ignored", "file": {"version": 2, "workspaces": {"term": {"name": "Terminal", "icon": "terminal"}}}, "shown": []},
+  {"name": "a version that is not a number is ignored", "file": {"version": "1", "workspaces": {"term": {"name": "Terminal", "icon": "terminal"}}}, "shown": []},
+  {"name": "no version reads as version 1", "file": {"workspaces": {"term": {"name": "Terminal", "icon": "terminal"}}}, "shown": [{"key": "term", "name": "Terminal", "icon": "terminal"}]},
+  {"name": "icon null is the default icon", "file": {"version": 1, "workspaces": {"term": {"name": "Terminal", "icon": null}}}, "shown": [{"key": "term", "name": "Terminal", "icon": null}]},
+  {"name": "icon absent is the default icon", "file": {"version": 1, "workspaces": {"term": {"name": "Terminal"}}}, "shown": [{"key": "term", "name": "Terminal", "icon": null}]},
+  {"name": "an unknown icon is the default icon", "file": {"version": 1, "workspaces": {"term": {"name": "Terminal", "icon": "no-such-icon"}}}, "shown": [{"key": "term", "name": "Terminal", "icon": null}]},
+  {"name": "an icon that is not text is the default icon", "file": {"version": 1, "workspaces": {"term": {"name": "Terminal", "icon": 3}}}, "shown": [{"key": "term", "name": "Terminal", "icon": null}]},
+  {"name": "an empty name shows the key", "file": {"version": 1, "workspaces": {"term": {"name": "", "icon": "terminal"}}}, "shown": [{"key": "term", "name": "term", "icon": "terminal"}]},
+  {"name": "a name of only whitespace shows the key", "file": {"version": 1, "workspaces": {"term": {"name": "   ", "icon": "terminal"}}}, "shown": [{"key": "term", "name": "term", "icon": "terminal"}]},
+  {"name": "no name shows the key", "file": {"version": 1, "workspaces": {"term": {"icon": "terminal"}}}, "shown": [{"key": "term", "name": "term", "icon": "terminal"}]},
+  {"name": "a name of 40 characters is kept", "file": {"version": 1, "workspaces": {"term": {"name": "éééééééééééééééééééééééééééééééééééééééé"}}}, "shown": [{"key": "term", "name": "éééééééééééééééééééééééééééééééééééééééé", "icon": null}]},
+  {"name": "a name of 41 characters shows the key", "file": {"version": 1, "workspaces": {"term": {"name": "ééééééééééééééééééééééééééééééééééééééééé"}}}, "shown": [{"key": "term", "name": "term", "icon": null}]},
+  {"name": "a name with a control character shows the key", "file": {"version": 1, "workspaces": {"term": {"name": "a\nb"}}}, "shown": [{"key": "term", "name": "term", "icon": null}]},
+  {"name": "a label field alone is not the name", "file": {"version": 1, "workspaces": {"term": {"label": "Terminal", "icon": "terminal"}}}, "shown": [{"key": "term", "name": "term", "icon": "terminal"}]},
+  {"name": "a key Hyprland cannot name is left out", "file": {"version": 1, "workspaces": {"special": {"name": "S"}, "Term": {"name": "T"}, "fine": {"name": "Fine"}}}, "shown": [{"key": "fine", "name": "Fine", "icon": null}]}
+ ]
+}

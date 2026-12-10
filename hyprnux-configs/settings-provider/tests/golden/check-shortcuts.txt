@@ -1,0 +1,4 @@
+hyprnux-hyprland-settings shortcuts check
+  2 catalog files, 2 sources, 77 actions, 4 families
+
+OK: 0 errors, 0 warnings

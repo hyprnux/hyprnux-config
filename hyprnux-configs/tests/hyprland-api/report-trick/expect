@@ -1,0 +1,3 @@
+probes 4
+error require("hyprnux: probe"): listed by the report trick
+error require("hyprnux: probe"): listed a second time

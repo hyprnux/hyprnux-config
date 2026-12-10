@@ -1,0 +1,10 @@
+# What the broken fixture must report (hyprsim goldens and Hyprland --verify-config).
+# error <text>: one listed error contains <text>; every listed error must match one line.
+# failed <id>: the loader marks the step whose id ends with <id> as failed; no other step fails.
+# print <text>: the config wrote <text> to stderr (the rest of the file ran).
+error custom/bad.lua:3: attempt to index a nil value (local 'missing')
+error hyprnux/colors.lua:1: attempt to index a nil value (global 'hl')
+error custom.lua:6: broken on purpose
+failed hyprnux/colors.lua
+failed /custom.lua
+print HYPRNUX-FIXTURE after custom.bad

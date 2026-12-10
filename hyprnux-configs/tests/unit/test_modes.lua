@@ -1,0 +1,1002 @@
+-- Desktop modes: lib/modes.lua, defaults/rules/modes.lua, the consumer window_modes and the plain
+-- arrows of lib/binds.lua, through hyprsim. The data file is ~/.config/hypr/hyprnux/window-modes.lua.
+-- The sim has no layout engine: what is proved here is which rules, options and dispatchers the base
+-- produces. Whether Hyprland lays a workspace out again on a layout rule change, and whether
+-- config.reloaded reaches the new state, only a real Hyprland shows (lib/modes.lua header).
+return function(T)
+    local FILE = T.CONFIG .. "/hyprnux/window-modes.lua"
+    local SETTINGS = T.CONFIG .. "/hyprnux/settings.lua"
+    local modes = assert(loadfile(T.base .. "/lib/modes.lua"))()
+
+    -- o.settings: the text of hyprnux/settings.lua (where the setting "desks vertical" is written).
+    local function new(source, o)
+        o = o or {}
+        local files = {}
+        if source then files[FILE] = source end
+        if o.settings then files[SETTINGS] = o.settings end
+        local sim = T.sim({ files = files, windows = o.windows, workspaces = o.workspaces })
+        T.ok(sim.load())
+        return sim
+    end
+    local function since(sim, n)
+        local out = {}
+        for i = n + 1, #sim.dispatched() do out[#out + 1] = sim.dispatched()[i] end
+        return out
+    end
+    local function index_of(sim, name)
+        for i, r in ipairs(sim.window_rules()) do
+            if r.name == name then return i end
+        end
+    end
+    -- The workspace rules the modes made (their owner is the file being loaded, defaults/rules/modes.lua): the base has others, such as
+    -- the special workspace's of defaults/rules/oneoffs.lua.
+    local function ws_rules(sim)
+        local out = {}
+        for _, r in ipairs(sim.workspace_rules()) do
+            -- the margin rules of the peek (a gaps_out) have their own helper, struts(), below
+            if type(r.owner) == "string" and r.owner:find("defaults/rules/modes.lua", 1, true) and r.spec.gaps_out == nil then out[#out + 1] = r end
+        end
+        return out
+    end
+    local function mode_rules(sim)
+        local out = {}
+        for _, r in ipairs(sim.window_rules()) do
+            if r.name and r.name:find("^hyprnux:mode:") then out[#out + 1] = r.name end
+        end
+        return out
+    end
+
+    T.test("modes: parse keeps the good values and reports each bad one once", function()
+        local cfg, problems = modes.parse(nil)
+        T.eq(cfg, { mode = "tiling", workspaces = {}, apps = {}, peek = 56 })
+        T.eq(problems, {})
+        cfg, problems = modes.parse({ mode = "floating", workspaces = { ["2"] = "scrolling", ["3"] = "follow" }, floating_apps = { "pavucontrol", "pavucontrol", "a.b" } })
+        T.eq(cfg, { mode = "floating", workspaces = { ["2"] = "scrolling" }, apps = { "pavucontrol", "a.b" }, peek = 56 })
+        T.eq(problems, {})
+        cfg, problems = modes.parse({ mode = "tabbed", workspaces = { ["0"] = "floating", ["100"] = "floating", x = "floating", ["02"] = "floating", ["4"] = "grid" }, floating_apps = { "", 5 }, extra = 1 })
+        T.eq(cfg, { mode = "tiling", workspaces = {}, apps = {}, peek = 56 })
+        T.eq(#problems, 9, table.concat(problems, " | "))
+        T.eq({ modes.parse("nope") }, { { mode = "tiling", workspaces = {}, apps = {}, peek = 56 }, { "expected a table" } })
+        local many = {}
+        for i = 1, modes.APPS_MAX + 5 do many[i] = "app" .. i end
+        cfg, problems = modes.parse({ floating_apps = many })
+        T.eq(#cfg.apps, modes.APPS_MAX)
+        T.eq(#problems, 1)
+    end)
+
+    T.test("modes: without the data file nothing is added: no rule, no event, plain focus binds", function()
+        local sim = new(nil)
+        T.eq(sim.errors(), {})
+        T.eq(mode_rules(sim), {})
+        T.eq(ws_rules(sim), {})
+        T.eq(sim.option("general.layout"), nil)
+        for _, event in ipairs({ "window.open", "window.move_to_workspace", "window.active", "config.reloaded" }) do
+            local n = #sim.dispatched()
+            sim.emit(event, { address = "0x1", floating = false, workspace = { id = 1 } })
+            T.eq(#sim.dispatched(), n, "no handler of the modes without the file: " .. event)
+        end
+        T.eq(sim.press("SUPER + Left"), { 'focus{{direction="l"}}' }, "the plain focus bind is the plain dispatcher")
+    end)
+
+    T.test("modes: a bad file is reported once and acts as the defaults", function()
+        local sim = new('return { mode = "tabbed", workspaces = { ["2"] = "grid" } }')
+        T.ok(#sim.errors() >= 2, "each problem listed")
+        T.has(sim.errors(), "window-modes")
+        T.has(sim.errors(), "mode: expected")
+        T.eq(mode_rules(sim), {})
+        T.eq(sim.option("general.layout"), nil)
+    end)
+
+    T.test("modes: general floating floats every window, centred, before every other default rule", function()
+        local sim = new('return { mode = "floating" }')
+        T.eq(sim.errors(), {})
+        local rule = sim.rule("window", "hyprnux:mode:floating")
+        T.eq(rule.effects.float, true)
+        T.eq(rule.effects.center, true)
+        T.eq(rule.match.class, ".*")
+        local mine = index_of(sim, "hyprnux:mode:floating")
+        for i, r in ipairs(sim.window_rules()) do
+            if r.name ~= "hyprnux:mode:floating" and r.name and not r.name:find("^hyprnux:mode:") then
+                T.ok(i > mine, "registered before " .. r.name)
+            end
+        end
+        T.eq(sim.option("general.layout"), nil, "no layout change for floating")
+    end)
+
+    T.test("modes: general scrolling sets the layout; a workspace asked for tiling gets the base layout", function()
+        local sim = new('return { mode = "scrolling", workspaces = { ["3"] = "tiling", ["4"] = "floating" } }')
+        T.eq(sim.errors(), {})
+        T.eq(sim.option("general.layout"), "scrolling")
+        T.eq(#ws_rules(sim), 2)
+        local by = {}
+        for _, r in ipairs(ws_rules(sim)) do
+            by[r.spec.workspace] = r.spec.layout
+            T.eq(r.spec.animation, nil, "a workspace rule's animation is read once, at the workspace's creation: never used")
+        end
+        T.eq(by, { ["3"] = "dwindle", ["4"] = "dwindle" })
+        T.eq(mode_rules(sim), { "hyprnux:mode:ws:4" })
+        T.eq(sim.rule("window", "hyprnux:mode:ws:4").match.workspace, "4")
+    end)
+
+    -- The calls that set the global animation of the workspaces, in the order they ran.
+    local function ws_animations(sim)
+        local out = {}
+        for _, c in ipairs(sim.calls()) do
+            if c.fn == "animation" and c.args[1].leaf == "workspaces" then out[#out + 1] = c.args[1] end
+        end
+        return out
+    end
+
+    T.test("modes: a general Scrolling mode writes the workspaces animation vertical after the defaults, any other keeps slide", function()
+        local sim = new('return { mode = "scrolling" }')
+        T.eq(sim.errors(), {})
+        local list = ws_animations(sim)
+        T.eq(#list, 2, "the defaults' slide, then the mode's slidevert")
+        T.eq(list[1], { leaf = "workspaces", enabled = true, speed = 7, spring = "springMove", style = "slide" })
+        T.eq(list[2], { leaf = "workspaces", enabled = true, speed = 7, spring = "springMove", style = "slidevert" },
+            "the same parameters as the defaults, only the style differs")
+        for _, source in ipairs({ 'return { mode = "tiling" }', 'return { mode = "floating" }',
+                'return { mode = "tiling", workspaces = { ["5"] = "scrolling" } }', 'return { workspaces = { ["2"] = "floating" } }' }) do
+            local only = ws_animations(new(source))
+            T.eq(#only, 1, source)
+            T.eq(only[1].style, "slide", source .. ": one Scrolling workspace keeps the global animation")
+        end
+        T.eq(#ws_animations(new(nil)), 1, "no data file: the defaults only")
+        sim = new('return { mode = "scrolling", workspaces = { ["3"] = "tiling" } }')
+        T.eq(ws_animations(sim)[2].style, "slidevert", "a workspace set to another mode does not change the global animation")
+    end)
+
+    T.test("modes: a per-workspace mode over the general one: scrolling layout rule, floating and tiling window rules", function()
+        local sim = new('return { mode = "tiling", workspaces = { ["2"] = "floating", ["5"] = "scrolling", ["6"] = "tiling" } }')
+        T.eq(sim.errors(), {})
+        T.eq(sim.option("general.layout"), nil)
+        T.eq(#ws_rules(sim), 1)
+        T.eq(ws_rules(sim)[1].spec, { workspace = "5", layout = "scrolling" })
+        T.eq(mode_rules(sim), { "hyprnux:mode:ws:2" })
+        local rule = sim.rule("window", "hyprnux:mode:ws:2")
+        T.eq(rule.effects.float, true)
+        T.eq(rule.effects.center, true)
+        sim = new('return { mode = "floating", workspaces = { ["2"] = "tiling" } }')
+        T.eq(mode_rules(sim), { "hyprnux:mode:floating", "hyprnux:mode:ws:2" })
+        T.eq(sim.rule("window", "hyprnux:mode:ws:2").effects.tile, true)
+        T.ok(index_of(sim, "hyprnux:mode:floating") < index_of(sim, "hyprnux:mode:ws:2"), "the workspace rule comes later and wins")
+    end)
+
+    T.test("modes: an app that always floats gets a literal class rule after the mode rules, in every mode", function()
+        local sim = new('return { mode = "floating", floating_apps = { "pavucontrol", "org.gnome.Calc" } }')
+        T.eq(sim.errors(), {})
+        local rule = sim.rule("window", "hyprnux:mode:app:2")
+        T.eq(rule.match.class, "org\\.gnome\\.Calc")
+        T.eq(rule.effects.float, true)
+        T.ok(index_of(sim, "hyprnux:mode:floating") < index_of(sim, "hyprnux:mode:app:1"))
+        sim = new('return { floating_apps = { "pavucontrol" } }')
+        T.eq(mode_rules(sim), { "hyprnux:mode:app:1" })
+        T.eq(sim.option("general.layout"), nil)
+    end)
+
+    -- A rig for the plain arrows: a floating-mode workspace 2 and a tiling workspace 1.
+    local function rig(source, o)
+        local sim = new(source, o)
+        T.eq(sim.errors(), {})
+        local mon = T.hyprsim.handle("monitor", { name = "eDP-1", x = 0, y = 0, width = 3840, height = 2400, scale = 1.6,
+            reserved = { left = 44, top = 0, right = 0, bottom = 0 } })
+        local r = { sim = sim, win = { address = "0xabc", floating = true, at = { x = 100, y = 80 }, size = { x = 900, y = 700 },
+            monitor = mon, workspace = { id = 2, special = false } } }
+        sim.G.hl.get_active_window = function() return r.win end
+        -- the active workspace, read only when no window has the focus (an empty workspace)
+        sim.G.hl.get_active_workspace = function() return r.ws end
+        function r.press(keys)
+            local n = #sim.dispatched()
+            local ran = sim.press(keys)
+            return since(sim, n), ran
+        end
+        return r
+    end
+    local MOVE_LEFT = 'window.move{{window="address:0xabc",x=49,y=5}}'
+
+    T.test("modes: on a floating workspace the plain arrow snaps like SUPER + ALT + the arrow", function()
+        local r = rig('return { workspaces = { ["2"] = "floating" } }')
+        local plain, ran = r.press("SUPER + Left")
+        T.eq(ran, { "function" })
+        T.eq(plain[3], MOVE_LEFT, "a move, a resize, then the exact move to the half's corner")
+        r.win.at, r.win.size = { x = 100, y = 80 }, { x = 900, y = 700 }
+        local alt = r.press("SUPER + ALT + Left")
+        T.eq(plain, alt, "the same handler")
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: on a tiling workspace the plain arrow stays a focus move; on a scrolling one it is a layout message", function()
+        local r = rig('return { workspaces = { ["2"] = "floating" } }')
+        r.win.workspace = { id = 1, special = false }
+        T.eq(r.press("SUPER + Left"), { 'focus{{direction="l"}}' })
+        r = rig('return { mode = "scrolling", workspaces = { ["2"] = "floating", ["3"] = "tiling" } }')
+        r.win.workspace = { id = 1, special = false }
+        for dir, key in pairs({ l = "Left", r = "Right", u = "Up", d = "Down" }) do
+            T.eq(r.press("SUPER + " .. key), { "layout{focus " .. dir .. "}" }, "scrolling: focus " .. dir)
+        end
+        T.eq(modes.SCROLLING_FOCUS, { l = "focus l", r = "focus r", u = "focus u", d = "focus d" })
+        r.win.workspace = { id = 3, special = false }
+        T.eq(r.press("SUPER + Down"), { 'focus{{direction="d"}}' }, "a tiling workspace of a scrolling desktop: plain focus")
+        r.win = nil
+        T.eq(r.press("SUPER + Right"), { 'focus{{direction="r"}}' }, "no window: plain focus")
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a scrolling workspace sets the column options; tiling and floating ones do not", function()
+        local OPTIONS = { column_width = 0.5, explicit_column_widths = "0.333, 0.5, 0.667, 1.0" }
+        for _, source in ipairs({ 'return { mode = "scrolling" }', 'return { mode = "tiling", workspaces = { ["5"] = "scrolling" } }' }) do
+            local sim = new(source)
+            T.eq(sim.errors(), {})
+            T.eq(sim.option("scrolling.column_width"), 0.5, source)
+            T.eq(sim.option("scrolling.explicit_column_widths"), OPTIONS.explicit_column_widths, source)
+        end
+        T.eq(modes.SCROLLING_OPTIONS, OPTIONS)
+        for _, source in ipairs({ 'return { mode = "floating" }', 'return { mode = "tiling" }', 'return { workspaces = { ["2"] = "floating" } }' }) do
+            local sim = new(source)
+            T.eq(sim.option("scrolling.column_width"), nil, source)
+            T.eq(sim.option("scrolling.explicit_column_widths"), nil, source)
+        end
+        T.eq(new(nil).option("scrolling.column_width"), nil, "no data file: Hyprland's own default")
+    end)
+
+    -- The workspace rules the peek makes: a gaps_out on a workspace id, by id (the base has another, the special
+    -- workspace's). The rules come from an after_load function, so their owner is not defaults/rules/modes.lua.
+    local function struts(sim)
+        local out = {}
+        for _, r in ipairs(sim.workspace_rules()) do
+            local id = type(r.spec.workspace) == "string" and r.spec.workspace:match("^%d+$")
+            if id and r.spec.gaps_out ~= nil then
+                T.eq(r.spec, { workspace = id, gaps_out = r.spec.gaps_out }, "a margin rule says nothing else: the layout rule is not touched")
+                out[tonumber(id)] = r.spec.gaps_out
+            end
+        end
+        return out
+    end
+    local function count(t)
+        local n = 0
+        for _ in pairs(t) do n = n + 1 end
+        return n
+    end
+    -- The margins of the default gaps (gaps_out 5, gaps_in 4, border 1; measured by the bench scenario
+    -- snap/peek-struts): the sides are the peek plus 5, the gaps_in and the border of a column.
+    local function sides(side) return { top = 5, right = side, bottom = 5, left = side } end
+
+    T.test("modes: the peek is a whole number from 0 to 120, 56 when missing; anything else is bounded and reported, never an error", function()
+        local function peek(v)
+            local cfg, p = modes.parse({ scrolling_peek = v })
+            return cfg.peek, #p
+        end
+        T.eq(modes.PEEK_DEFAULT, 56)
+        T.eq(modes.PEEK_MAX, 120)
+        T.eq({ peek(0) }, { 0, 0 })
+        T.eq({ peek(120) }, { 120, 0 })
+        T.eq({ peek(56) }, { 56, 0 })
+        T.eq({ peek(56.0) }, { 56, 0 })
+        T.eq({ peek(-4) }, { 0, 1 })
+        T.eq({ peek(121) }, { 120, 1 })
+        T.eq({ peek(1e9) }, { 120, 1 })
+        T.eq({ peek(math.huge) }, { 120, 1 })
+        T.eq({ peek(-math.huge) }, { 0, 1 })
+        T.eq({ peek(12.4) }, { 12, 1 })
+        T.eq({ peek(0 / 0) }, { 56, 1 })
+        T.eq({ peek("40") }, { 56, 1 })
+        T.eq({ peek(true) }, { 56, 1 })
+        T.eq({ peek({}) }, { 56, 1 })
+        local sim = new('return { mode = "scrolling", scrolling_peek = "wide" }')
+        T.has(sim.errors(), "scrolling_peek: expected a whole number from 0 to 120; 56 used")
+        T.eq(sim.runtime_errors(), {})
+        T.eq(struts(sim)[7], sides(61), "a value that is not a number: the default peek applies")
+        sim = new('return { mode = "scrolling", scrolling_peek = 500 }')
+        T.has(sim.errors(), "scrolling_peek: expected a whole number from 0 to 120; 120 used")
+        T.eq(struts(sim)[7], sides(125), "past the highest value: the highest")
+        sim = new('return { mode = "scrolling", scrolling_peek = -3 }')
+        T.has(sim.errors(), "scrolling_peek: expected a whole number from 0 to 120; 0 used")
+        T.eq(struts(sim), {}, "below the lowest value: 0, no margin")
+    end)
+
+    T.test("modes: under a general Scrolling mode every workspace but the ones of another mode gets the margins, 56 px by default", function()
+        local sim = new('return { mode = "scrolling", workspaces = { ["3"] = "tiling", ["4"] = "floating", ["5"] = "scrolling" } }')
+        T.eq(sim.errors(), {})
+        local s = struts(sim)
+        T.eq(count(s), 97, "1 to 99 but 3 and 4")
+        T.eq(s[1], sides(61))
+        T.eq(s[5], sides(61))
+        T.eq(s[99], sides(61))
+        T.eq(s[3], nil)
+        T.eq(s[4], nil)
+        T.eq(s[100], nil)
+        T.eq(#ws_rules(sim), 2, "the layout rules of 3 and 4 are the same as without the peek")
+        T.eq(sim.runtime_errors(), {})
+        T.eq(count(struts(new('return { mode = "scrolling" }'))), 99, "no field: every workspace")
+    end)
+
+    T.test("modes: a peek of 0 adds no rule; the value of the file sets the margins on both sides, the top and the bottom keep the gaps", function()
+        T.eq(struts(new('return { mode = "scrolling", scrolling_peek = 0 }')), {})
+        T.eq(struts(new('return { mode = "tiling", scrolling_peek = 0, workspaces = { ["5"] = "scrolling" } }')), {})
+        T.eq(struts(new('return { mode = "scrolling", scrolling_peek = 120 }'))[7], sides(125))
+        T.eq(struts(new('return { mode = "scrolling", scrolling_peek = 56 }'))[7], sides(61))
+        T.eq(struts(new('return { mode = "scrolling", scrolling_peek = 1 }'))[7], sides(6))
+        -- the left margin keeps the right gap of the column before, the right margin the left gap of the column itself
+        T.eq(modes.struts(30, { top = 1, right = 2, bottom = 3, left = 4 }, { left = 7, right = 9 }), { top = 1, right = 37, bottom = 3, left = 39 })
+    end)
+
+    T.test("modes: nothing outside a scrolling workspace changes: no file, tiling, floating, and under a per-workspace Scrolling only that workspace", function()
+        for _, source in ipairs({ false, 'return { mode = "tiling" }', 'return { mode = "floating", workspaces = { ["2"] = "tiling" } }',
+            'return { workspaces = { ["2"] = "floating", ["3"] = "tiling" }, scrolling_peek = 120 }' }) do
+            local sim = new(source or nil)
+            T.eq(sim.errors(), {}, tostring(source))
+            T.eq(struts(sim), {}, tostring(source))
+        end
+        local sim = new('return { mode = "tiling", workspaces = { ["5"] = "scrolling", ["6"] = "tiling", ["7"] = "floating" } }')
+        T.eq(sim.errors(), {})
+        local s = struts(sim)
+        T.eq(count(s), 1)
+        T.eq(s[5], sides(61))
+        T.eq(#ws_rules(sim), 1)
+        T.eq(ws_rules(sim)[1].spec, { workspace = "5", layout = "scrolling" }, "the layout rule of the workspace is the one it was")
+        -- a vertical axis from the setting does not make a workspace scroll
+        T.eq(struts(new('return { mode = "tiling" }', { settings = "return { desks_vertical = true }" })), {})
+    end)
+
+    T.test("modes: the margins are made of the gaps once every layer has loaded: a gaps_out and a gaps_in of custom.lua count", function()
+        local sim = T.sim({ files = {
+            [FILE] = 'return { mode = "scrolling", scrolling_peek = 40 }',
+            [T.CONFIG .. "/custom.lua"] = 'hl.config({ general = { gaps_out = { top = 10, right = 12, bottom = 14, left = 16 }, gaps_in = 6, border_size = 2 } })',
+        } })
+        T.ok(sim.load())
+        T.eq(sim.errors(), {})
+        T.eq(struts(sim)[2], { top = 10, right = 48, bottom = 14, left = 48 }, "40 + 6 + 2 on each side, the top and the bottom as they are")
+        sim = T.sim({ files = { [FILE] = 'return { mode = "scrolling", scrolling_peek = 40 }',
+            [T.CONFIG .. "/custom.lua"] = "hl.config({ general = { gaps_out = 0, gaps_in = 0, border_size = 0 } })" } })
+        T.ok(sim.load())
+        T.eq(struts(sim)[2], { top = 0, right = 40, bottom = 0, left = 40 }, "no gaps and no border: the margin is the peek")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    -- The peek gives way while the active window of a desk fills it (maximized or in fake fullscreen). A desk is a
+    -- workspace { id, name, last_window }; a window is the table Hyprland's events carry: `fullscreen` is the
+    -- compositor's state (0 none, 1 maximized, 2 fullscreen), `fullscreen_client` the client's own. window() makes
+    -- the window the last focused one of its desk, as a focus does.
+    local function desk(id) return { id = id, name = tostring(id) } end
+    local function window(address, ws, o)
+        local win = { address = address, mapped = true, floating = false, fullscreen = 0, fullscreen_client = 0, workspace = ws }
+        for k, v in pairs(o or {}) do win[k] = v end
+        ws.last_window = win
+        return win
+    end
+    -- How many margin rules the config has written so far, the ones of the load included.
+    local function margin_rules(sim)
+        local n = 0
+        for _, r in ipairs(sim.workspace_rules()) do
+            if r.spec.gaps_out ~= nil then n = n + 1 end
+        end
+        return n
+    end
+    -- The margins of a desk that shows no neighbour: the gaps_out of the defaults (5), on the four sides.
+    local PLAIN = sides(5)
+
+    T.test("modes: a maximized active window lifts the margins of its desk and the peek is back when it leaves the state", function()
+        local sim = new('return { mode = "scrolling" }')
+        T.eq(sim.errors(), {})
+        local d7, d8 = desk(7), desk(8)
+        local a = window("0xa1", d7)
+        window("0xb1", d8)
+        local loaded = margin_rules(sim)
+        T.eq(count(struts(sim)), 99, "the desks 1 to 99 carry the peek (the base has a margin rule of its own, the special workspace's)")
+        sim.emit("window.fullscreen", a)
+        T.eq(margin_rules(sim), loaded, "a window in no state: nothing written")
+        a.fullscreen = 1
+        sim.emit("window.fullscreen", a)
+        T.eq(margin_rules(sim), loaded + 1, "one rule, for the desk of the window")
+        T.eq(struts(sim)[7], PLAIN, "the plain margins: the user's gaps_out, no peek")
+        T.eq(struts(sim)[8], sides(61), "another desk keeps its peek")
+        T.eq(struts(sim)[1], sides(61))
+        sim.emit("window.fullscreen", a)
+        sim.emit("window.update_rules", a)
+        T.eq(margin_rules(sim), loaded + 1, "the same state again, however often it is told: nothing written")
+        a.fullscreen = 0
+        sim.emit("window.fullscreen", a)
+        T.eq(margin_rules(sim), loaded + 2)
+        T.eq(struts(sim)[7], sides(61), "the state is left: the peek is back, the same margins as at the load")
+        T.eq(struts(sim)[8], sides(61))
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a window in fake fullscreen lifts them too, told by window.update_rules, which fires all the time", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        local loaded = margin_rules(sim)
+        for _ = 1, 5 do sim.emit("window.update_rules", a) end
+        T.eq(margin_rules(sim), loaded, "a window in no state: nothing written, however many events")
+        a.fullscreen_client = 2
+        sim.emit("window.update_rules", a)
+        T.eq(struts(sim)[7], PLAIN, "internal 0, client 2: what the fake fullscreen bind sets")
+        for _ = 1, 5 do sim.emit("window.update_rules", a) end
+        T.eq(margin_rules(sim), loaded + 1, "five more events of the same state: nothing written")
+        a.fullscreen_client = 0
+        sim.emit("window.update_rules", a)
+        T.eq(struts(sim)[7], sides(61))
+        T.eq(margin_rules(sim), loaded + 2)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: real fullscreen, a client that is only maximized, a floating or an unmapped window lift nothing", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local loaded = margin_rules(sim)
+        for _, state in ipairs({
+            { fullscreen = 2, fullscreen_client = 2 }, -- real fullscreen: the window covers the monitor whatever the margins
+            { fullscreen = 2, fullscreen_client = 0 },
+            { fullscreen = 0, fullscreen_client = 1 }, -- the client alone says maximized: no layout change
+            { fullscreen = 0, fullscreen_client = 3 },
+            { fullscreen = 1, floating = true },       -- a floating window is not in a column
+            { fullscreen = 1, mapped = false },
+            { fullscreen = nil, fullscreen_client = nil },
+        }) do
+            local a = window("0xa1", d7, state)
+            if state.fullscreen == nil then a.fullscreen, a.fullscreen_client = nil, nil end
+            sim.emit("window.active", a)
+            sim.emit("window.fullscreen", a)
+            sim.emit("window.update_rules", a)
+        end
+        T.eq(margin_rules(sim), loaded)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the peek is back when another window becomes the active one of the desk; a floating window changes nothing", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7, { fullscreen = 1 })
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], PLAIN, "the maximized window is the active one")
+        local b = window("0xb1", d7)
+        sim.emit("window.active", b)
+        T.eq(struts(sim)[7], sides(61), "a window that fills nothing is the active one: the peek")
+        d7.last_window = a
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], PLAIN, "back to the maximized one")
+        local n = margin_rules(sim)
+        local dialog = window("0xd1", d7, { floating = true })
+        sim.emit("window.active", dialog)
+        T.eq(margin_rules(sim), n, "a dialog takes the focus: the desk keeps the margins of the window it lays out")
+        sim.emit("window.update_rules", dialog)
+        T.eq(margin_rules(sim), n)
+        d7.last_window = b
+        sim.emit("window.update_rules", a)
+        T.eq(margin_rules(sim), n, "a window that is not the active one of its desk has no say, whatever its state")
+        sim.emit("window.update_rules", b)
+        T.eq(margin_rules(sim), n + 1, "the active one is told: it fills nothing, the peek")
+        T.eq(struts(sim)[7], sides(61))
+        sim.emit("window.active", nil)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the peek is back when the active window of a lifted desk closes", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local other = window("0xb1", d7)
+        local a = window("0xa1", d7, { fullscreen = 1 })
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], PLAIN)
+        sim.emit("window.close", other)
+        T.eq(struts(sim)[7], PLAIN, "another window of the desk closes: the active one still fills it")
+        sim.emit("window.close", a)
+        T.eq(struts(sim)[7], sides(61), "the window that filled the desk closes")
+        -- no window left to take the focus: the closed window is the one the last window.active tells of
+        a.fullscreen = 1
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], PLAIN)
+        a.mapped = false
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], sides(61), "an unmapped window fills nothing")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: no other desk, no other mode and no peek are touched: no rule, and no handler of the margins", function()
+        for _, source in ipairs({ 'return { mode = "tiling" }', 'return { mode = "floating" }', 'return { mode = "scrolling", scrolling_peek = 0 }',
+            'return { mode = "tiling", scrolling_peek = 0, workspaces = { ["5"] = "scrolling" } }', 'return { mode = "scrolling", workspaces = { ["5"] = "tiling" } }' }) do
+            local sim = new(source)
+            T.eq(sim.errors(), {}, source)
+            local d5 = desk(5)
+            local a = window("0xa1", d5, { fullscreen = 1, fullscreen_client = 2 })
+            local loaded = margin_rules(sim)
+            for _, event in ipairs({ "window.active", "window.fullscreen", "window.update_rules", "window.close", "window.move_to_workspace", "config.reloaded" }) do
+                sim.emit(event, a, d5)
+            end
+            T.eq(margin_rules(sim), loaded, source .. ": desk 5 is not a scrolling one with a peek")
+            T.eq(struts(sim)[5], nil, source)
+            T.eq(sim.runtime_errors(), {}, source)
+        end
+        for _, source in ipairs({ false, 'return { mode = "tiling" }', 'return { mode = "floating" }', 'return { mode = "scrolling", scrolling_peek = 0 }' }) do
+            local sim = new(source or nil)
+            T.eq(sim.events()["window.update_rules"], nil, tostring(source) .. ": nothing listens to the state of the windows")
+            T.eq(sim.events()["window.fullscreen"], nil, tostring(source))
+        end
+        T.ok(new('return { mode = "scrolling" }').events()["window.update_rules"], "a peek of 56: the state of the windows is followed")
+        -- under a per-workspace Scrolling only that desk gives way, the other desks of the mode do not
+        local sim = new('return { mode = "tiling", workspaces = { ["5"] = "scrolling" } }')
+        local d5, d6 = desk(5), desk(6)
+        local a6 = window("0xa6", d6, { fullscreen = 1 })
+        local a5 = window("0xa5", d5, { fullscreen = 1 })
+        sim.emit("window.fullscreen", a6)
+        T.eq(struts(sim)[6], nil, "a tiling desk: no margin rule, none added")
+        sim.emit("window.fullscreen", a5)
+        T.eq(struts(sim)[5], PLAIN)
+        T.eq(count(struts(sim)), 1)
+        T.eq(#ws_rules(sim), 1, "the layout rule of the desk is not touched")
+        T.eq(ws_rules(sim)[1].spec, { workspace = "5", layout = "scrolling" })
+    end)
+
+    T.test("modes: the desks are read again on config.reloaded and when a window moves: a window already filling its desk lifts it", function()
+        local d7, d8 = desk(7), desk(8)
+        local a = window("0xa1", d7, { fullscreen = 1 })
+        window("0xb1", d8)
+        local sim = new('return { mode = "scrolling" }', { workspaces = { d7, d8 } })
+        T.eq(struts(sim)[7], sides(61), "a load starts from the peek everywhere")
+        sim.emit("config.reloaded")
+        T.eq(struts(sim)[7], PLAIN, "the maximized window was there before the reload")
+        T.eq(struts(sim)[8], sides(61))
+        local n = margin_rules(sim)
+        sim.emit("config.reloaded")
+        T.eq(margin_rules(sim), n, "again: nothing changes")
+        a.fullscreen = 0
+        sim.emit("window.move_to_workspace", a, d8)
+        T.eq(struts(sim)[7], sides(61), "a window moved: every desk is read again")
+        a.fullscreen_client = 2
+        sim.emit("window.move_to_workspace", a, d8)
+        T.eq(struts(sim)[7], PLAIN)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the lifted margins are the user's gaps_out, the peek's are made of them; a rule says the margins and nothing else", function()
+        local sim = T.sim({ files = {
+            [FILE] = 'return { mode = "scrolling", scrolling_peek = 40 }',
+            [T.CONFIG .. "/custom.lua"] = 'hl.config({ general = { gaps_out = { top = 10, right = 12, bottom = 14, left = 16 }, gaps_in = 6, border_size = 2 } })',
+        } })
+        T.ok(sim.load())
+        T.eq(sim.errors(), {})
+        local d2 = desk(2)
+        local a = window("0xa1", d2, { fullscreen = 1 })
+        sim.emit("window.fullscreen", a)
+        T.eq(struts(sim)[2], { top = 10, right = 12, bottom = 14, left = 16 }, "the gaps_out of custom.lua on the four sides")
+        a.fullscreen = 0
+        sim.emit("window.fullscreen", a)
+        T.eq(struts(sim)[2], { top = 10, right = 48, bottom = 14, left = 48 }, "the peek of the load again")
+        T.eq(modes.plain_struts({ top = 1, right = 2, bottom = 3, left = 4, inner_x = 8, inner_y = 8 }), { top = 1, right = 2, bottom = 3, left = 4 })
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    -- Every scrolling bind: what a press dispatches on a scrolling workspace (1), on a tiling one (2)
+    -- and with no window. EVENT is what the catalog's layout binds send after a layout change.
+    local EVENT = "event{hyprnux-layout}"
+    local function scrolling_rig()
+        local r = rig('return { mode = "scrolling", workspaces = { ["2"] = "tiling" } }')
+        r.win.floating = false
+        r.win.workspace = { id = 1, special = false }
+        function r.on(id) r.win.workspace = { id = id, special = false } end
+        return r
+    end
+
+    T.test("modes: the wheel moves the focus between columns on a scrolling workspace, the workspace elsewhere", function()
+        local r = scrolling_rig()
+        T.eq(r.press("SUPER + mouse_down"), { "layout{focus l}" }, "wheel down: left column, no layout event")
+        T.eq(r.press("SUPER + mouse_up"), { "layout{focus r}" })
+        r.on(2)
+        T.eq(r.press("SUPER + mouse_down"), { 'focus{{workspace="-1"}}' }, "tiling workspace: the previous workspace as before")
+        T.eq(r.press("SUPER + mouse_up"), { 'focus{{workspace="+1"}}' })
+        r.win.workspace = { id = -98, special = true }
+        T.eq(r.press("SUPER + mouse_up"), { 'focus{{workspace="+1"}}' }, "special workspace: plain")
+        r.win = nil
+        T.eq(r.press("SUPER + mouse_down"), { 'focus{{workspace="-1"}}' }, "no window and no known workspace: plain")
+        r.ws = { id = 2, special = false }
+        T.eq(r.press("SUPER + mouse_down"), { 'focus{{workspace="-1"}}' }, "an empty tiling workspace: the workspace changes")
+        r.ws = { id = 1, special = false }
+        T.eq(r.press("SUPER + mouse_down"), { "layout{focus l}" }, "an empty scrolling workspace keeps the column keys")
+        -- the other wheel binds are not touched
+        r.win = { address = "0xabc", floating = false, workspace = { id = 1, special = false } }
+        T.eq(r.press("CTRL + SUPER + mouse_up"), { 'focus{{workspace="r+1"}}' }, "CTRL + SUPER + wheel keeps the workspace")
+        T.eq(r.press("SUPER + SHIFT + mouse_down"), { 'window.move{{workspace="r-1"}}' })
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: desktops go vertical on a scrolling workspace: CTRL + SUPER + up and down change workspace, left and right the column", function()
+        local r = scrolling_rig()
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, "scrolling: the previous workspace")
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, "scrolling: the next workspace")
+        T.eq(r.press("CTRL + SUPER + Left"), { "layout{focus l}" }, "scrolling: the column on the left, not a dead key")
+        T.eq(r.press("CTRL + SUPER + Right"), { "layout{focus r}" })
+        -- the other combos of those actions are the same everywhere
+        T.eq(r.press("SUPER + Page_Up"), { 'focus{{workspace="r-1"}}' }, "SUPER + Page up: the previous workspace")
+        T.eq(r.press("SUPER + Page_Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Page_Up"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("CTRL + SUPER + mouse_down"), { 'focus{{workspace="r-1"}}' }, "CTRL + SUPER + wheel changes workspace")
+        T.eq(r.press("CTRL + SUPER + mouse_up"), { 'focus{{workspace="r+1"}}' })
+        -- a tiling workspace of the same desktop: the axis is the desktop's (vertical under a general Scrolling mode), so
+        -- the same keys, the window on the side instead of the column
+        r.on(2)
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, "tiling desk, vertical axis: the previous workspace")
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{direction="l"}}' }, "tiling desk: the window on the left")
+        T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' })
+        -- an empty scrolling workspace (no focused window) keeps the vertical keys
+        r.win, r.ws = nil, { id = 1, special = false }
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Left"), { "layout{focus l}" })
+        r.ws = { id = 2, special = false }
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, "an empty tiling workspace: the next one")
+        T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' })
+        T.eq(r.sim.runtime_errors(), {})
+        -- without any scrolling workspace the keys are the catalog's
+        local t = rig('return { mode = "tiling" }')
+        t.win.floating, t.win.workspace = false, { id = 1, special = false }
+        T.eq(t.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-5"}}' })
+        T.eq(t.press("CTRL + SUPER + Left"), { 'focus{{workspace="r-1"}}' })
+    end)
+
+    -- The axis of the desks: vertical under a general Scrolling mode or with `desks_vertical = true` in
+    -- hyprnux/settings.lua (only the boolean true), else horizontal. M.vertical on a fake api (the data files by name).
+    local function axis(window_modes, settings)
+        local data = { ["hyprnux/window-modes"] = window_modes, ["hyprnux/settings"] = settings }
+        return modes.vertical({ data = function(name) return data[name] end })
+    end
+
+    T.test("modes: the axis is vertical under a general Scrolling mode or with desks_vertical = true, else horizontal", function()
+        -- the four combinations of the general mode and the setting
+        T.eq(axis({ mode = "tiling" }, { desks_vertical = false }), false, "tiling, setting off")
+        T.eq(axis({ mode = "tiling" }, { desks_vertical = true }), true, "tiling, setting on")
+        T.eq(axis({ mode = "scrolling" }, { desks_vertical = false }), true, "scrolling, setting off")
+        T.eq(axis({ mode = "scrolling" }, { desks_vertical = true }), true, "scrolling, setting on")
+        -- the setting absent, the file absent, any other general mode
+        T.eq(axis({ mode = "tiling" }, {}), false)
+        T.eq(axis({ mode = "scrolling" }, nil), true)
+        T.eq(axis(nil, nil), false, "no file at all")
+        T.eq(axis(nil, { desks_vertical = true }), true, "the setting alone, without the window-modes file")
+        T.eq(axis({ mode = "floating" }, nil), false)
+        T.eq(axis({ mode = "floating" }, { desks_vertical = true }), true)
+        T.eq(axis({ mode = "tabbed" }, nil), false, "an unknown general mode counts as tiling")
+        -- the axis is global: a workspace's own Scrolling does not make it vertical
+        T.eq(axis({ mode = "tiling", workspaces = { ["5"] = "scrolling" } }, nil), false)
+        T.eq(axis({ mode = "scrolling", workspaces = { ["5"] = "tiling" } }, nil), true)
+        -- strict: only the boolean true counts
+        for _, v in ipairs({ "true", "yes", 1, 0, {}, { true } }) do
+            T.eq(axis({ mode = "tiling" }, { desks_vertical = v }), false, "desks_vertical = " .. (type(v) == "table" and "a table" or tostring(v)))
+        end
+        T.eq(axis({ mode = "tiling" }, "nope"), false, "a settings value that is not a table")
+        T.eq(modes.vertical(nil), false)
+        T.eq(modes.vertical({}), false, "an api without data")
+        -- the setting alone (desks_setting): the general Scrolling mode does not count
+        local function setting(window_modes, settings)
+            local data = { ["hyprnux/window-modes"] = window_modes, ["hyprnux/settings"] = settings }
+            return modes.desks_setting({ data = function(name) return data[name] end })
+        end
+        T.eq(setting({ mode = "scrolling" }, nil), false, "a general Scrolling mode alone is not the setting")
+        T.eq(setting({ mode = "scrolling" }, { desks_vertical = false }), false)
+        T.eq(setting({ mode = "tiling" }, { desks_vertical = true }), true)
+        T.eq(setting(nil, { desks_vertical = true }), true)
+        T.eq(setting(nil, { desks_vertical = "true" }), false)
+        T.eq(modes.desks_setting(nil), false)
+    end)
+
+    T.test("modes: the instance reads the axis from the data files of the load", function()
+        for _, c in ipairs({
+            { 'return { mode = "tiling" }', nil, false },
+            { 'return { mode = "tiling" }', "return { desks_vertical = false }", false },
+            { 'return { mode = "tiling" }', "return { desks_vertical = true }", true },
+            { 'return { mode = "scrolling" }', "return { desks_vertical = false }", true },
+            { 'return { mode = "scrolling" }', "return { desks_vertical = true }", true },
+            { nil, "return { desks_vertical = true }", true },
+            { nil, 'return { desks_vertical = "true" }', false },
+            { nil, nil, false },
+        }) do
+            local sim = new(c[1], { settings = c[2] })
+            T.eq(sim.errors(), {}, tostring(c[1]) .. " / " .. tostring(c[2]) .. ": desks_vertical is a known key, nothing reported")
+            T.eq(sim.G.hyprnux.lib.modes.vertical(), c[3], tostring(c[1]) .. " / " .. tostring(c[2]))
+        end
+    end)
+
+    T.test("modes: the workspaces animation is slidevert on a vertical axis (mode or setting), slide otherwise, file or not", function()
+        local VERTICAL = { leaf = "workspaces", enabled = true, speed = 7, spring = "springMove", style = "slidevert" }
+        for _, c in ipairs({
+            { 'return { mode = "tiling" }', "return { desks_vertical = true }", true },
+            { 'return { mode = "scrolling" }', "return { desks_vertical = true }", true },
+            { 'return { mode = "scrolling" }', "return { desks_vertical = false }", true },
+            { 'return { mode = "scrolling" }', nil, true },
+            { 'return { mode = "floating" }', "return { desks_vertical = true }", true },
+            { 'return { workspaces = { ["5"] = "scrolling" } }', "return { desks_vertical = true }", true },
+            { nil, "return { desks_vertical = true }", true },
+            { 'return { mode = "tiling" }', "return { desks_vertical = false }", false },
+            { 'return { mode = "tiling" }', nil, false },
+            { 'return { mode = "tiling" }', 'return { desks_vertical = "true" }', false },
+            { 'return { mode = "tiling", workspaces = { ["5"] = "scrolling" } }', nil, false },
+            { nil, "return { desks_vertical = false }", false },
+            { nil, nil, false },
+        }) do
+            local why = tostring(c[1]) .. " / " .. tostring(c[2])
+            local sim = new(c[1], { settings = c[2] })
+            T.eq(sim.errors(), {}, why)
+            local list = ws_animations(sim)
+            if c[3] then
+                T.eq(#list, 2, why .. ": the defaults' slide, then slidevert")
+                T.eq(list[1].style, "slide", why)
+                T.eq(list[2], VERTICAL, why .. ": the same parameters, only the style differs")
+            else
+                T.eq(#list, 1, why)
+                T.eq(list[1].style, "slide", why)
+            end
+        end
+    end)
+
+    T.test("modes: on a vertical axis from the setting, a desk that does not scroll follows it: up and down the workspace, left and right the focus", function()
+        -- the setting alone: no window-modes file, no scrolling workspace anywhere
+        local r = rig(nil, { settings = "return { desks_vertical = true }" })
+        r.win.floating, r.win.workspace = false, { id = 1, special = false }
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, "the previous workspace, not the jump of 5")
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{direction="l"}}' }, "the plain focus on the left, not the previous workspace")
+        T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' })
+        -- the other combos of those actions, and the plain arrows, are as the catalog says
+        T.eq(r.press("SUPER + Page_Up"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("SUPER + Page_Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Page_Up"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("CTRL + SUPER + mouse_down"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("CTRL + SUPER + mouse_up"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("SUPER + mouse_down"), { 'focus{{workspace="-1"}}' }, "SUPER + wheel is not on the axis: no scrolling workspace, the catalog's")
+        T.eq(r.press("SUPER + Left"), { 'focus{{direction="l"}}' })
+        T.eq(r.press("SUPER + SHIFT + Left"), { 'window.move{{direction="l"}}', EVENT }, "the width and window-move keys are untouched")
+        -- the same on a floating workspace (the mode of the workspace does not matter) and with nothing focused
+        r.win.floating = true
+        T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{direction="l"}}' })
+        r.win, r.ws = nil, { id = 3, special = false }
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, "an empty workspace")
+        T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' })
+        r.ws = nil
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, "no workspace known")
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the CTRL + SUPER arrows follow the axis on every desk, whatever the mode of the desk", function()
+        local ON = "return { desks_vertical = true }"
+        -- a horizontal axis (general tiling, no setting), workspace 5 scrolling by itself: the catalog's keys on every desk, the
+        -- scrolling one included; the wheel, which moves the columns of a scrolling desk, is not on the axis and keeps that
+        local r = rig('return { workspaces = { ["5"] = "scrolling" } }')
+        r.win.floating = false
+        for _, id in ipairs({ 5, 1 }) do
+            r.win.workspace = { id = id, special = false }
+            T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-5"}}' }, "horizontal axis, desk " .. id .. ": the jump")
+            T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+5"}}' })
+            T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{workspace="r-1"}}' }, "horizontal axis, desk " .. id .. ": the previous workspace")
+            T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{workspace="r+1"}}' })
+        end
+        r.win.workspace = { id = 5, special = false }
+        T.eq(r.press("SUPER + mouse_down"), { "layout{focus l}" }, "the wheel still moves the columns of a scrolling desk")
+        -- the same workspace with the setting on (vertical axis): the scrolling desk keeps its columns, the others follow the axis
+        r = rig('return { workspaces = { ["5"] = "scrolling" } }', { settings = ON })
+        r.win.floating, r.win.workspace = false, { id = 5, special = false }
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Left"), { "layout{focus l}" })
+        T.eq(r.press("CTRL + SUPER + Right"), { "layout{focus r}" })
+        r.win.workspace = { id = 1, special = false }
+        T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' })
+        T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{direction="l"}}' })
+        T.eq(r.sim.runtime_errors(), {})
+        -- a general Scrolling mode (vertical axis, with or without the setting): the desks it scrolls are as ever, and a desk the
+        -- per-desk mode takes out of Scrolling (tiling or floating) follows the axis, not its own layout
+        local MODE = 'return { mode = "scrolling", workspaces = { ["2"] = "tiling", ["3"] = "floating" } }'
+        for _, settings in ipairs({ ON, "return { desks_vertical = false }", "return {}", "none" }) do
+            r = rig(MODE, { settings = settings ~= "none" and settings or nil })
+            r.win.floating = false
+            r.win.workspace = { id = 1, special = false }
+            T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, settings .. ": a scrolling desk")
+            T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, settings)
+            T.eq(r.press("CTRL + SUPER + Left"), { "layout{focus l}" }, settings)
+            T.eq(r.press("CTRL + SUPER + Right"), { "layout{focus r}" }, settings)
+            for _, id in ipairs({ 2, 3 }) do
+                r.win.workspace = { id = id, special = false }
+                T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-1"}}' }, settings .. ": desk " .. id .. " taken out of Scrolling")
+                T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, settings .. ": desk " .. id)
+                T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{direction="l"}}' }, settings .. ": desk " .. id)
+                T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' }, settings .. ": desk " .. id)
+            end
+            -- the empty desk taken out of Scrolling too
+            r.win, r.ws = nil, { id = 2, special = false }
+            T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' }, settings .. ": an empty desk taken out of Scrolling")
+            T.eq(r.sim.runtime_errors(), {}, settings)
+        end
+        -- the setting also makes the desks of a general floating mode vertical
+        r = rig('return { mode = "floating" }', { settings = ON })
+        r.win.floating, r.win.workspace = true, { id = 1, special = false }
+        T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+1"}}' })
+        T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{direction="r"}}' })
+    end)
+
+    T.test("modes: with the setting off, any other value, or no field, the keys are the catalog's", function()
+        for _, settings in ipairs({ "return { desks_vertical = false }", 'return { desks_vertical = "true" }', "return { desks_vertical = 1 }", "return {}" }) do
+            local r = rig('return { mode = "tiling" }', { settings = settings })
+            r.win.floating, r.win.workspace = false, { id = 1, special = false }
+            T.eq(r.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-5"}}' }, settings)
+            T.eq(r.press("CTRL + SUPER + Down"), { 'focus{{workspace="r+5"}}' }, settings)
+            T.eq(r.press("CTRL + SUPER + Left"), { 'focus{{workspace="r-1"}}' }, settings)
+            T.eq(r.press("CTRL + SUPER + Right"), { 'focus{{workspace="r+1"}}' }, settings)
+        end
+        -- no hook at all: the bind is the plain dispatcher
+        local sim = new(nil, { settings = "return { desks_vertical = false }" })
+        T.eq(sim.press("CTRL + SUPER + Up"), { 'focus{{workspace="r-5"}}' })
+    end)
+
+    T.test("modes: the width keys act on the column of a scrolling workspace only", function()
+        local r = scrolling_rig()
+        T.eq(r.press("SUPER + R"), { "layout{colresize +conf}", EVENT }, "SUPER + R: the next width")
+        T.eq(r.press("SUPER + ALT + code:20"), { "layout{colresize -0.1}", EVENT })
+        T.eq(r.press("SUPER + ALT + code:21"), { "layout{colresize +0.1}", EVENT })
+        r.on(2)
+        T.eq(r.press("SUPER + R"), {}, "no effect on a tiling workspace")
+        T.eq(r.press("SUPER + ALT + code:20"), { "layout{splitratio -0.1}", EVENT }, "the split ratio, as before")
+        T.eq(r.press("SUPER + ALT + code:21"), { "layout{splitratio +0.1}", EVENT })
+        r.win = nil
+        T.eq(r.press("SUPER + R"), {}, "no window: nothing")
+        T.eq(r.sim.runtime_errors(), {})
+        -- without the data file nothing scrolls: SUPER + R is bound and does nothing, the split keys are plain
+        local sim = new(nil)
+        local n = #sim.dispatched()
+        T.eq(sim.press("SUPER + R"), { "function" })
+        T.eq(#sim.dispatched(), n, "nothing dispatched")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: SUPER + SHIFT + left and right swap the column on a scrolling workspace, up and down never", function()
+        local r = scrolling_rig()
+        T.eq(r.press("SUPER + SHIFT + Left"), { "layout{swapcol l}", EVENT })
+        T.eq(r.press("SUPER + SHIFT + Right"), { "layout{swapcol r}", EVENT })
+        T.eq(r.press("SUPER + SHIFT + Up"), { 'window.move{{direction="u"}}', EVENT }, "up: the window move as before")
+        T.eq(r.press("SUPER + SHIFT + Down"), { 'window.move{{direction="d"}}', EVENT })
+        r.on(2)
+        T.eq(r.press("SUPER + SHIFT + Left"), { 'window.move{{direction="l"}}', EVENT }, "tiling workspace: the window move")
+        T.eq(r.press("SUPER + SHIFT + Right"), { 'window.move{{direction="r"}}', EVENT })
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the scrolling binds are the plain dispatchers while no workspace scrolls", function()
+        local r = rig('return { workspaces = { ["2"] = "floating" } }')
+        r.win.floating, r.win.workspace = false, { id = 1, special = false }
+        T.eq(r.press("SUPER + mouse_down"), { 'focus{{workspace="-1"}}' })
+        T.eq(r.press("SUPER + ALT + code:20"), { "layout{splitratio -0.1}", EVENT })
+        T.eq(r.press("SUPER + SHIFT + Left"), { 'window.move{{direction="l"}}', EVENT })
+    end)
+
+    T.test("modes: the mode that counts is the one of the focused window's workspace at the press", function()
+        local r = rig('return { mode = "floating", workspaces = { ["1"] = "tiling" } }')
+        T.eq(r.press("SUPER + Up")[3], 'window.move{{window="address:0xabc",x=49,y=5}}', "workspace 2 follows floating")
+        r.win.workspace = { id = 1, special = false }
+        T.eq(r.press("SUPER + Up"), { 'focus{{direction="u"}}' }, "workspace 1 is tiling")
+        r.win.workspace = { id = -98, special = true }
+        T.eq(r.press("SUPER + Up"), { 'focus{{direction="u"}}' }, "a special workspace: plain focus")
+    end)
+
+    T.test("modes: a window opened on a floating workspace is recorded as floated by the mode", function()
+        local sim = new('return { workspaces = { ["2"] = "floating" } }')
+        local n = #sim.dispatched()
+        sim.emit("window.open", { address = "0xa1", floating = true, class = "foot", tags = "", workspace = { id = 2 } })
+        T.eq(since(sim, n), { 'window.tag{{tag="+hyprnux-wm-floating",window="address:0xa1"}}',
+            'window.tag{{tag="+hyprnux-wm-floated",window="address:0xa1"}}' })
+        n = #sim.dispatched()
+        sim.emit("window.open", { address = "0xa2", floating = false, class = "foot", tags = {}, workspace = { id = 2 } })
+        T.eq(since(sim, n), { 'window.float{{action="toggle",window="address:0xa2"}}',
+            'window.tag{{tag="+hyprnux-wm-floating",window="address:0xa2"}}',
+            'window.tag{{tag="+hyprnux-wm-floated",window="address:0xa2"}}' }, "floated if the rule missed it")
+        n = #sim.dispatched()
+        sim.emit("window.open", { address = "0xa3", floating = true, class = "foot", tags = "hyprnux-file-dialog", workspace = { id = 2 } })
+        T.eq(since(sim, n), { 'window.tag{{tag="+hyprnux-wm-floating",window="address:0xa3"}}' }, "a class floated it: not by the mode")
+        n = #sim.dispatched()
+        sim.emit("window.open", { address = "0xa4", floating = true, class = "foot", tags = "", workspace = { id = 1 } })
+        T.eq(since(sim, n), {}, "a tiling workspace and a tiling window: nothing to do")
+        sim.emit("window.open", { address = "0xa5", floating = false, class = "foot", tags = "", workspace = { id = -98, special = true } })
+        T.eq(since(sim, n), {}, "a special workspace is left alone")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: an app that always floats is not recorded as floated by the mode", function()
+        local sim = new('return { mode = "floating", floating_apps = { "pavucontrol" } }')
+        local n = #sim.dispatched()
+        sim.emit("window.open", { address = "0xb1", floating = true, class = "pavucontrol", tags = "", workspace = { id = 1 } })
+        T.eq(since(sim, n), { 'window.tag{{tag="+hyprnux-wm-floating",window="address:0xb1"}}' })
+    end)
+
+    T.test("modes: moving a window to another workspace conforms it to that workspace's mode", function()
+        local sim = new('return { workspaces = { ["2"] = "floating" } }')
+        local n = #sim.dispatched()
+        sim.emit("window.move_to_workspace", { address = "0xc1", floating = false, class = "foot", tags = "", workspace = { id = 2 } })
+        T.eq(#since(sim, n), 3, "float, then the two tags")
+        n = #sim.dispatched()
+        -- back to workspace 1: it was floated by the mode, so it tiles again
+        sim.emit("window.move_to_workspace", { address = "0xc1", floating = true, class = "foot",
+            tags = "hyprnux-wm-floating hyprnux-wm-floated", workspace = { id = 1 } })
+        T.eq(since(sim, n), { 'window.float{{action="toggle",window="address:0xc1"}}',
+            'window.tag{{tag="-hyprnux-wm-floating",window="address:0xc1"}}',
+            'window.tag{{tag="-hyprnux-wm-floated",window="address:0xc1"}}',
+            'window.tag{{tag="+hyprnux-wm-tiling",window="address:0xc1"}}' })
+    end)
+
+    T.test("modes: the live switch tiles the windows the mode floated and leaves the others floating", function()
+        local win = function(addr, tags, floating, id)
+            return { address = addr, mapped = true, floating = floating, class = "foot", tags = tags, workspace = { id = id or 1 } }
+        end
+        -- the file now says tiling; the windows carry what the previous state left on them
+        local sim = new('return { mode = "tiling" }', { windows = {
+            win("0xd1", "hyprnux-wm-floating hyprnux-wm-floated", true),
+            win("0xd2", "hyprnux-wm-floating", true),
+            win("0xd3", "hyprnux-wm-floating hyprnux-wm-floated", false),
+            win("0xd4", "", true),
+        } })
+        local n = #sim.dispatched()
+        sim.emit("config.reloaded")
+        T.eq(since(sim, n), {
+            'window.float{{action="toggle",window="address:0xd1"}}',
+            'window.tag{{tag="-hyprnux-wm-floating",window="address:0xd1"}}',
+            'window.tag{{tag="-hyprnux-wm-floated",window="address:0xd1"}}',
+            'window.tag{{tag="+hyprnux-wm-tiling",window="address:0xd1"}}',
+            'window.tag{{tag="-hyprnux-wm-floating",window="address:0xd2"}}',
+            'window.tag{{tag="+hyprnux-wm-tiling",window="address:0xd2"}}',
+            'window.tag{{tag="-hyprnux-wm-floating",window="address:0xd3"}}',
+            'window.tag{{tag="-hyprnux-wm-floated",window="address:0xd3"}}',
+            'window.tag{{tag="+hyprnux-wm-tiling",window="address:0xd3"}}',
+        }, "d1 tiled again, d2 (the user's) stays floating, d3 only loses its tags, d4 untouched")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the live switch to floating floats every tiled window and records it", function()
+        local sim = new('return { mode = "floating" }', { windows = {
+            { address = "0xe1", mapped = true, floating = false, class = "foot", tags = "", workspace = { id = 1 } },
+            { address = "0xe2", mapped = true, floating = true, class = "foot", tags = "", workspace = { id = 1 } },
+        } })
+        local n = #sim.dispatched()
+        sim.emit("config.reloaded")
+        T.eq(since(sim, n), {
+            'window.float{{action="toggle",window="address:0xe1"}}',
+            'window.tag{{tag="+hyprnux-wm-floating",window="address:0xe1"}}',
+            'window.tag{{tag="+hyprnux-wm-floated",window="address:0xe1"}}',
+            'window.tag{{tag="+hyprnux-wm-floating",window="address:0xe2"}}',
+        }, "a window the user had floated is recorded but never counted as floated by the mode")
+        -- the same pass again changes nothing: the work is driven by the change
+        local again = #sim.dispatched()
+        T.eq(again, n + 4)
+    end)
+
+    T.test("modes: the focus conforms the window when config.reloaded did not reach the new state", function()
+        local sim = new('return { mode = "floating" }')
+        local n = #sim.dispatched()
+        sim.emit("window.active", { address = "0xf1", floating = false, class = "foot", tags = "", workspace = { id = 1 } })
+        T.eq(#since(sim, n), 3)
+        sim.emit("window.active", nil)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: every layout message the scrolling binds send is one the bench scenario `layout-messages` proves", function()
+        local text = T.sibling("hyprnux-shell", "tests/container-bench/scenarios/snap/layout-messages/scenario.json")
+        if not text then return end
+        local sent = {}
+        for _, msg in pairs(modes.SCROLLING_FOCUS) do sent[msg] = true end
+        for _, msg in pairs(modes.SCROLLING_ACTIONS) do sent[msg] = true end
+        for _, keys in pairs(modes.SCROLLING_KEYS) do
+            for _, what in pairs(keys) do
+                if type(what) == "string" then sent[what] = true end
+            end
+        end
+        local n = 0
+        for msg in pairs(sent) do
+            n = n + 1
+            T.has(text, "hl.dsp.layout('" .. msg .. "')")
+        end
+        T.eq(n, 9, "focus l r u d, colresize +conf -0.1 +0.1, swapcol l r: a new message needs a step in the scenario")
+    end)
+
+    T.test("modes: the rules file is first of the rules and the data file is a known consumer", function()
+        local init = T.read(T.base .. "/defaults/rules/init.lua")
+        local at_modes, at_oneoffs = init:find("defaults/rules/modes", 1, true), init:find("defaults/rules/oneoffs", 1, true)
+        T.ok(at_modes and at_oneoffs and at_modes < at_oneoffs, "modes before oneoffs")
+        local hyprland = T.read(T.base .. "/hyprland.lua")
+        T.has(hyprland, '"hyprnux/window-modes"')
+        T.has(T.read(T.base .. "/lib/consumers.lua"), "function M.window_modes(")
+    end)
+end

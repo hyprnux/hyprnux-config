@@ -1,0 +1,677 @@
+global <const> *
+-- Desktop modes: how windows are laid out, in general and per workspace.
+--
+--   tiling     today's behaviour (the layout of general:layout, dwindle by default)
+--   scrolling  Hyprland's own scrolling layout (general:layout = "scrolling")
+--   floating   every window opens floating (window rules: there is no floating layout)
+--
+-- The choice comes from ~/.config/hypr/hyprnux/window-modes.lua, written by the Settings page of this
+-- package (settings-provider/src/window_modes.rs), literals only (CONTRIBUTING.md rule 9):
+--
+--   return {
+--       mode = "tiling",                          -- the general mode; missing or unknown: tiling
+--       workspaces = { ["2"] = "floating" },      -- per workspace id (1 to 99); missing or unknown: follow the general mode
+--       floating_apps = { "pavucontrol" },        -- classes that always float, in every mode
+--       scrolling_peek = 56,                      -- px of the neighbouring windows seen on each side of a scrolling workspace (0 to 120)
+--   }
+--
+-- Without the file nothing here does anything: no rule, no event, no option, the plain focus binds. The one
+-- thing that does not need it is the axis of the desks (M.vertical): the setting `desks_vertical` of
+-- hyprnux/settings.lua alone makes the desks vertical (their animation and their keys).
+-- An unknown value is reported once (the consumer M.window_modes of lib/consumers.lua returns the
+-- problems of parse) and counts as "follow the general mode" (workspaces) or tiling (general).
+--
+-- What each part relies on (Hyprland 0.57.2, /usr/share/hypr/stubs/hl.meta.lua unless said):
+--   * general:layout accepts "scrolling" (stub option "general.layout"), and hl.workspace_rule has `layout` (stub line 681).
+--   * the window rule effects `float`, `tile` and `center` and the match `workspace` (the stub's
+--     rule fields; consumers.lua's special workspaces already match on `workspace`).
+--   * rules apply in registration order, last wins (F9): the mode rules are registered before every
+--     other default rule (defaults/rules/modes.lua), so a class policy (a file dialog floats), the
+--     `tiled` class and a rule of the user still win over a mode.
+--   * UNPROVEN, to see on a real Hyprland: that a workspace lays its windows out again when its
+--     layout rule changes on reload, that `workspace` matches at the moment a window maps, and that
+--     the events below reach handlers of the NEW Lua state after a reload (F5 recreates the state).
+--
+-- The state that has to survive a reload lives on the windows, as permanent tags set by the
+-- dispatcher `window.tag` (stub line 1019: tags set that way are not rules' dynamic ones):
+--   hyprnux-wm-<mode>     the mode the window was last made to follow (no tag: tiling)
+--   hyprnux-wm-floated    the window is floating because of a mode, not by choice
+-- The work is driven by the change, never by a timer: a window is conformed when its recorded mode
+-- differs from the wanted one (it opened, moved to another workspace, the config reloaded, or it
+-- got focus: the last is the way out when config.reloaded does not reach the new state). Leaving
+-- Floating tiles only the windows tagged hyprnux-wm-floated: a window the user floated, or a rule of
+-- an app or a class floated, stays floating.
+
+local M = {}
+
+M.MODES = { "tiling", "scrolling", "floating" }
+M.FILE = "hyprnux/window-modes"
+M.WORKSPACE_MAX = 99
+M.APPS_MAX = 200
+M.APP_LEN_MAX = 120
+-- The peek of the neighbouring windows on a scrolling workspace, in pixels: what the file says when it says
+-- nothing, and the highest value (the lowest is 0: no margin, Hyprland's own layout).
+M.PEEK_DEFAULT = 56
+M.PEEK_MAX = 120
+local IS_MODE = { tiling = true, scrolling = true, floating = true }
+local KNOWN = { mode = true, workspaces = true, floating_apps = true, scrolling_peek = true }
+local TAG_MODE, TAG_FLOATED = "hyprnux-wm-", "hyprnux-wm-floated"
+M.TAG_FLOATED = TAG_FLOATED
+
+-- What the scrolling layout (Hyprland 0.57.2) is told on a scrolling workspace. The words come from
+-- a summary of ScrollingAlgorithm.cpp (the headers show a layoutMsg entry, not its words): they are
+-- proved on a real Hyprland by tests/container-bench/scenarios/scroll of hyprnux-shell, not before.
+-- hl.dsp.layout(msg) runs one.
+--
+-- A focus move by direction (l r u d): `l` and `r` go between columns (the view follows, the
+-- layout option scrolling:follow_focus), `u` and `d` between the windows of a column.
+M.SCROLLING_FOCUS = { l = "focus l", r = "focus r", u = "focus u", d = "focus d" }
+
+-- Catalog actions (by id) that do something else on a scrolling workspace: the layout message that
+-- replaces the action there. Elsewhere the action stays what the catalog says. Each changes the
+-- layout, so it is followed by the hyprnux-layout event like the catalog's own layout binds.
+M.SCROLLING_ACTIONS = {
+    splitShrink = "colresize -0.1",    -- the column gets narrower (dwindle: the split ratio)
+    splitGrow = "colresize +0.1",      -- the column gets wider
+    windowMoveLeft = "swapcol l",      -- the column trades places with its left neighbour
+    windowMoveRight = "swapcol r",
+    windowColumnWidth = "colresize +conf", -- the next width of scrolling:explicit_column_widths
+}
+-- The actions of the table above that mean nothing outside a scrolling workspace: no effect there.
+M.SCROLLING_ONLY = { windowColumnWidth = true }
+
+-- Keys that mean something else on a scrolling workspace, by action id, then by the combo's identity
+-- (lib/binds.lua normalize: SUPER = 64, CTRL = 4, the key in lower case). A text is a layout
+-- message, a table the arguments of the focus dispatcher. No layout event: a focus move.
+--   the wheel and CTRL + SUPER + the horizontal arrows: the columns, not the workspaces
+--   CTRL + SUPER + up and down: the workspaces, one at a time like niri's vertical desktops
+-- The other combos of those actions keep their meaning (CTRL + SUPER + the wheel, SUPER + Page up
+-- and down change workspace on every desktop).
+M.SCROLLING_KEYS = {
+    workspacePreviousNumber = { ["64:mouse_down"] = "focus l" },
+    workspaceNextNumber = { ["64:mouse_up"] = "focus r" },
+    workspacePrevious = { ["68:left"] = "focus l" },
+    workspaceNext = { ["68:right"] = "focus r" },
+    workspaceJumpLeft = { ["68:up"] = { workspace = "r-1" } },
+    workspaceJumpRight = { ["68:down"] = { workspace = "r+1" } },
+}
+
+-- The style of the global workspaces animation when the desks sit one above the other (the vertical axis, M.vertical).
+M.SCROLLING_ANIMATION = "slidevert"
+
+-- The axis of the desks (the workspaces): vertical when the general mode is Scrolling OR when the setting "desks
+-- vertical" is on (hyprnux/settings.lua, the field `desks_vertical`, written by the Settings page: only the boolean
+-- `true` counts, any other value or no field leaves the axis horizontal), else horizontal. The axis is global and does
+-- not follow a workspace's own mode. One rule for all of it, on every desk, fixed when the config loads (a change
+-- reloads it):
+--   * the style of the global workspaces animation (slidevert or slide, apply_animation below);
+--   * the CTRL + SUPER arrows (VERTICAL_KEYS below, scroll_action);
+--   * the default touchpad gestures (lib/gestures.lua DEFAULTS_VERTICAL), when the user has saved no list.
+-- It reads `api.data` (cached per load), so it can be asked from a layer that runs before the modes' instance
+-- exists (defaults/gestures.lua).
+M.SETTINGS_FILE = "hyprnux/settings"
+-- Whether the setting "desks vertical" is on: `desks_vertical = true` in hyprnux/settings.lua, the boolean true only
+-- (the setting alone, whatever the general mode; M.vertical adds the general Scrolling mode).
+function M.desks_setting(api)
+    if type(api) ~= "table" or type(api.data) ~= "function" then return false end
+    local settings = api.data(M.SETTINGS_FILE)
+    return type(settings) == "table" and settings.desks_vertical == true
+end
+function M.vertical(api)
+    if M.desks_setting(api) then return true end
+    return type(api) == "table" and type(api.data) == "function" and M.parse(api.data(M.FILE)).mode == "scrolling"
+end
+
+-- CTRL + SUPER + the arrows follow the AXIS of the desks (M.vertical), on every desk whatever its own mode. On a
+-- vertical axis: up and down are the previous and next workspace, left and right the window (the column, on a desk
+-- that scrolls) on that side. On a horizontal axis these combos are the catalog's own (left and right the workspace,
+-- up and down the jump of 5), also on a desk set to Scrolling. By action id, then combo identity, the arguments of the
+-- focus dispatcher a vertical axis runs on a desk that does NOT scroll; a scrolling desk runs SCROLLING_KEYS (the same
+-- up and down, and the columns as layout messages). The other combos of these actions, the wheel and the PAGE keys,
+-- keep their own meaning. These are plain dispatcher arguments, never a layout message.
+M.VERTICAL_KEYS = {
+    workspacePrevious = { ["68:left"] = { direction = "l" } },
+    workspaceNext = { ["68:right"] = { direction = "r" } },
+    workspaceJumpLeft = { ["68:up"] = { workspace = "r-1" } },
+    workspaceJumpRight = { ["68:down"] = { workspace = "r+1" } },
+}
+
+-- The layout options of a scrolling workspace: columns of half a screen, so the strip overflows from
+-- the third window on, and the widths the width bind cycles through (1/3, 1/2, 2/3, full).
+M.SCROLLING_OPTIONS = { column_width = 0.5, explicit_column_widths = "0.333, 0.5, 0.667, 1.0" }
+
+-- The peek: Hyprland's scrolling layout has no margin option, but it clips nothing to its work area, so
+-- the column next to the active one shows in the outer margin of the workspace (gaps_out) on each side. A
+-- full-width active column fills the work area; its window starts `column.left` after the margin (the gaps_in
+-- of its left side and the border), and the window of the column before it ends `column.right` before that
+-- margin (its own right side): so the margin of the left side is the peek plus `column.right`, and the
+-- margin of the right side the peek plus `column.left`, and exactly `peek` pixels of each neighbour show
+-- (measured in Hyprland 0.57.2 by the bench scenario `snap/peek-struts`, with gaps_in 4 and a border of 1:
+-- 56 gives 56 px, 120 gives 120 px). The top and the bottom keep the config's gaps_out. `gaps` is
+-- lib/monitor_area's gaps_now() and `column` its column_gaps(); the result is the gaps_out of a workspace rule.
+--
+-- The peek gives way where it is of no use: the work area is the monitor less these margins, and a maximized window
+-- or one in fake fullscreen is laid out in all of it, so it would lose the peek on each side for neighbours that are
+-- not shown. While the ACTIVE window of a desk is in one of those states, the desk's margins are the plain ones
+-- (M.plain_struts, the user's gaps_out) and the peek comes back when the window leaves the state, when another
+-- window of the desk becomes the active one, or when the active window closes. It is a workspace rule again, at
+-- runtime (install, sync_desk): only that desk, only with a peek, never another mode. In fake fullscreen the
+-- layout does not change the column, so the window fills the work area only in a column of the full width. The
+-- geometry that follows is proved on a real Hyprland by the bench scenario snap/peek-fullscreen, not before.
+function M.struts(peek, gaps, column)
+    return { top = gaps.top, right = peek + column.left, bottom = gaps.bottom, left = peek + column.right }
+end
+
+-- The margins of a desk that shows no neighbour: the user's own gaps_out on the four sides, as a desk without a peek
+-- has them. A desk takes them while its active window fills it (maximized or in fake fullscreen, `fills` below): that
+-- window then covers the work area, so the peek would only narrow it for neighbours nobody sees. A workspace rule
+-- cannot be unset, so these are written out, and the peek's again as soon as the window leaves that state.
+function M.plain_struts(gaps)
+    return { top = gaps.top, right = gaps.right, bottom = gaps.bottom, left = gaps.left }
+end
+
+local ARROW_OF = { l = "left", r = "right", u = "up", d = "down" }
+
+local function printable(s)
+    return type(s) == "string" and s ~= "" and #s <= M.APP_LEN_MAX and utf8.len(s) ~= nil and not s:find("[%c]")
+end
+
+-- The validated settings of a data file value (nil: no file) and the problems found. Never raises.
+function M.parse(d)
+    local cfg, problems = { mode = "tiling", workspaces = {}, apps = {}, peek = M.PEEK_DEFAULT }, {}
+    local function problem(msg) problems[#problems + 1] = msg end
+    if d == nil then return cfg, problems end
+    if type(d) ~= "table" then return cfg, { "expected a table" } end
+    for k in pairs(d) do
+        if not KNOWN[k] then problem("unknown key '" .. tostring(k) .. "' ignored") end
+    end
+    if d.scrolling_peek ~= nil then
+        local v = d.scrolling_peek
+        if type(v) ~= "number" or v ~= v then
+            problem("scrolling_peek: expected a whole number from 0 to " .. M.PEEK_MAX .. "; " .. M.PEEK_DEFAULT .. " used")
+        elseif v < 0 then
+            cfg.peek = 0
+            problem("scrolling_peek: expected a whole number from 0 to " .. M.PEEK_MAX .. "; 0 used")
+        elseif v > M.PEEK_MAX then
+            cfg.peek = M.PEEK_MAX
+            problem("scrolling_peek: expected a whole number from 0 to " .. M.PEEK_MAX .. "; " .. M.PEEK_MAX .. " used")
+        else
+            cfg.peek = math.floor(v + 0.5)
+            if cfg.peek ~= v then problem("scrolling_peek: expected a whole number; " .. cfg.peek .. " used") end
+        end
+    end
+    if d.mode ~= nil then
+        if type(d.mode) == "string" and IS_MODE[d.mode] then cfg.mode = d.mode
+        else problem("mode: expected tiling, scrolling or floating; tiling used") end
+    end
+    if d.workspaces ~= nil then
+        if type(d.workspaces) ~= "table" then
+            problem("workspaces: expected a table; every workspace follows the general mode")
+        else
+            for k, v in pairs(d.workspaces) do
+                local n = type(k) == "string" and k:match("^%d+$") and tonumber(k)
+                if not n or n < 1 or n > M.WORKSPACE_MAX or tostring(n) ~= k then
+                    problem("workspaces: key " .. tostring(k) .. " must be a workspace number from 1 to " .. M.WORKSPACE_MAX .. "; ignored")
+                elseif v == "follow" then
+                    -- explicit "follow the general mode"
+                elseif type(v) == "string" and IS_MODE[v] then
+                    cfg.workspaces[k] = v
+                else
+                    problem("workspaces." .. k .. ": expected tiling, scrolling or floating; follows the general mode")
+                end
+            end
+        end
+    end
+    if d.floating_apps ~= nil then
+        if type(d.floating_apps) ~= "table" then
+            problem("floating_apps: expected a list of classes; ignored")
+        else
+            local seen = {}
+            for i, app in ipairs(d.floating_apps) do
+                if #cfg.apps >= M.APPS_MAX then
+                    problem("floating_apps: more than " .. M.APPS_MAX .. "; the rest is ignored")
+                    break
+                elseif not printable(app) then
+                    problem("floating_apps[" .. i .. "]: expected 1 to " .. M.APP_LEN_MAX .. " printable characters; ignored")
+                elseif not seen[app] then
+                    seen[app] = true
+                    cfg.apps[#cfg.apps + 1] = app
+                end
+            end
+        end
+    end
+    return cfg, problems
+end
+
+-- A field of a Hyprland object (userdata through a metatable): nil when unknown or expired.
+local function read(h, key)
+    if type(h) ~= "table" and type(h) ~= "userdata" then return nil end
+    local ok, v = pcall(function() return h[key] end)
+    if ok then return v end
+end
+
+-- The tags of a window as a set of names: Hyprland gives a string or a table (stub field `tags`).
+local function tags_of(win)
+    local raw, set = read(win, "tags"), {}
+    local function add(s)
+        for name in tostring(s):gmatch("[^%s,]+") do set[(name:gsub("[%*%+]$", ""))] = true end
+    end
+    if type(raw) == "string" then add(raw)
+    elseif type(raw) == "table" then for _, v in pairs(raw) do add(v) end end
+    return set
+end
+
+local function selector(win)
+    local address = read(win, "address")
+    if address == nil then return nil end
+    local hex = tostring(address):lower():gsub("^0x", "")
+    if not hex:match("^%x+$") then return nil end
+    return "address:0x" .. hex
+end
+
+-- The id of the ordinary workspace of a window or workspace object; nil for none or a special one.
+local function workspace_id(ws)
+    if ws == nil or read(ws, "special") == true then return nil end
+    local id = read(ws, "id")
+    if type(id) == "number" and id > 0 then return id end
+end
+
+-- Whether a window takes the whole work area of its desk by itself, so that the margins of the peek only narrow
+-- it: maximized (the compositor's state, field `fullscreen` = 1), or in fake fullscreen, the state where the
+-- window believes it is fullscreen and the compositor does not (`fullscreen` = 0, the client's `fullscreen_client`
+-- = 2: what the bind SUPER + ALT + F sets with window.fullscreen_state client = 3, internal = 0). Real fullscreen
+-- (`fullscreen` = 2) covers the whole monitor whatever the margins, so it is not one of them. Hyprland has no event
+-- for the client's state alone: window.update_rules is the one that carries it (see install).
+local FS_NONE, FS_MAXIMIZED, FS_FULLSCREEN = 0, 1, 2
+local function fills(win)
+    if type(win) ~= "table" and type(win) ~= "userdata" then return false end
+    if read(win, "mapped") == false then return false end
+    local internal = read(win, "fullscreen")
+    if internal == FS_MAXIMIZED then return true end
+    return internal == FS_NONE and read(win, "fullscreen_client") == FS_FULLSCREEN
+end
+
+-- Whether two window objects are the same window (their addresses: two handles of one window may be two objects).
+local function same_window(a, b)
+    local x, y = read(a, "address"), read(b, "address")
+    if x ~= nil and y ~= nil then return x == y end
+    return a ~= nil and a == b
+end
+
+function M.new(api)
+    local self = { SCROLLING_FOCUS = M.SCROLLING_FOCUS }
+    local cfg, loaded, snap
+    -- The desks that carry the margins of the peek (id → true), and among them the ones whose margins are lifted
+    -- right now (id → true): their active window fills them. Both belong to this run of the config: a reload
+    -- starts from the peek everywhere and config.reloaded looks again.
+    local peek_ids, lifted = {}, {}
+
+    -- The settings of this run: read once from the data file (cached by api.data in any layer).
+    -- `loaded` is whether the file exists: only then does anything here act.
+    function self.config()
+        if not cfg then
+            local value
+            if type(api.data) == "function" then value = api.data(M.FILE) end
+            cfg = M.parse(value)
+            loaded = value ~= nil
+        end
+        return cfg, loaded
+    end
+
+    -- The mode of a workspace id: its own, else the general one.
+    function self.mode_for(id)
+        local c = self.config()
+        return c.workspaces[tostring(id)] or c.mode
+    end
+
+    -- The mode of the workspace a window is on; nil when it is on none or a special one.
+    function self.mode_of_window(win)
+        local id = workspace_id(read(win, "workspace"))
+        return id and self.mode_for(id) or nil
+    end
+
+    -- Whether some workspace floats: only then do the plain arrows have to look at the mode.
+    function self.floats_somewhere()
+        local c = self.config()
+        if c.mode == "floating" then return true end
+        for _, m in pairs(c.workspaces) do
+            if m == "floating" then return true end
+        end
+        return false
+    end
+
+    -- Whether some workspace scrolls: only then do the focus, wheel and window binds look at the mode.
+    function self.scrolls_somewhere()
+        local c = self.config()
+        if c.mode == "scrolling" then return true end
+        for _, m in pairs(c.workspaces) do
+            if m == "scrolling" then return true end
+        end
+        return false
+    end
+
+    -- Whether the desks are vertical for this run: the general mode or the setting (M.vertical).
+    function self.vertical() return M.vertical(api) end
+
+    -- The layout the base uses where a workspace is asked for "tiling" while the general mode is scrolling.
+    local function base_layout()
+        local ok, v = pcall(hl.get_config, "general:layout")
+        if ok and type(v) == "string" and v ~= "" and v ~= "scrolling" then return v end
+        return "dwindle"
+    end
+
+    -- The desks of a vertical axis (M.vertical: a general Scrolling mode, or the setting) sit one above the
+    -- other: their animation goes vertical. The global leaf, written again after defaults/animations.lua
+    -- (this runs in the rules layer, on every load): a workspace rule's `animation` is read once, when the
+    -- workspace is created, so it cannot follow the axis. A horizontal axis keeps the defaults' `slide`,
+    -- even when one workspace is set to Scrolling. Needs no window-modes file: the setting alone suffices.
+    function self.apply_animation()
+        local shared = api.animations and api.animations.workspaces
+        if shared and self.vertical() then
+            local vertical = {}
+            for k, v in pairs(shared) do vertical[k] = v end
+            vertical.style = M.SCROLLING_ANIMATION
+            hl.animation(vertical)
+        end
+    end
+
+    -- The ids of the workspaces (1 to WORKSPACE_MAX) that lay out as scrolling: all of them but the ones set to
+    -- another mode under a general Scrolling mode, only the ones set to Scrolling otherwise.
+    function self.scrolling_ids()
+        local c = self.config()
+        local ids = {}
+        for id = 1, M.WORKSPACE_MAX do
+            local m = c.workspaces[tostring(id)]
+            if m == "scrolling" or (m == nil and c.mode == "scrolling") then ids[#ids + 1] = id end
+        end
+        return ids
+    end
+
+    -- The peek (M.struts): a workspace rule on each scrolling workspace, never on another one, and none at all
+    -- for a peek of 0, which leaves the workspaces exactly as Hyprland lays them out. The gaps are read once every
+    -- layer has loaded, so a gaps_out or a gaps_in of the user's own custom.lua is the one the margins are made of.
+    function self.apply_struts()
+        local c, present = self.config()
+        if not present or c.peek <= 0 then return end
+        local ids = self.scrolling_ids()
+        if #ids == 0 then return end
+        for _, id in ipairs(ids) do peek_ids[id] = true end
+        local function put()
+            local area = require(api.base .. "/lib/monitor_area")
+            local gaps, column = area.gaps_now(), area.column_gaps()
+            for _, id in ipairs(ids) do
+                hl.workspace_rule({ workspace = tostring(id), gaps_out = M.struts(c.peek, gaps, column) })
+            end
+        end
+        if type(api.after_load) == "function" then api.after_load(put) else put() end
+    end
+
+    -- The margins of one desk again, at runtime: the plain ones when `lift`, the peek's otherwise. A workspace rule
+    -- of an id already ruled merges into it (Hyprland's replaceOrAdd), so the layout rule of the desk stays, and the
+    -- layout is made again by the refresh the rule asks for (a moment later, never inside this call). The gaps are
+    -- read now: they are the ones the config loaded with.
+    local function put_margins(id, lift)
+        local area = require(api.base .. "/lib/monitor_area")
+        local gaps = area.gaps_now()
+        local out = lift and M.plain_struts(gaps) or M.struts(self.config().peek, gaps, area.column_gaps())
+        hl.workspace_rule({ workspace = tostring(id), gaps_out = out })
+    end
+
+    -- Lifts the margins of a desk while its active window fills it (`fills`), and puts the peek back when it does
+    -- not. `active` is the desk's active window (the one a window.active event brings), false for none, and nil to
+    -- ask the desk for its last focused one. Writes a rule only when the state changes: Hyprland's events that tell
+    -- of a state (window.update_rules) come in numbers, and every rule asks for a refresh that fires them again.
+    -- A floating window (a dialog, a menu) is not in the layout: its focus changes nothing, the desk keeps the margins
+    -- of the window it lays out. No timer.
+    function self.sync_desk(ws, active)
+        local id = workspace_id(ws)
+        if not id or not peek_ids[id] then return end
+        if active == nil then active = read(ws, "last_window") end
+        if active and read(active, "floating") == true then return end
+        local want = fills(active)
+        if (lifted[id] == true) == want then return end
+        lifted[id] = want or nil
+        put_margins(id, want)
+    end
+
+    -- A window whose state may have changed: it counts when it is the active window of its desk (a window behind
+    -- another one has no say; its turn comes with its window.active).
+    function self.sync_window(win)
+        local ws = read(win, "workspace")
+        local id = workspace_id(ws)
+        if not id or not peek_ids[id] then return end
+        if not same_window(read(ws, "last_window"), win) then return end
+        self.sync_desk(ws, win)
+    end
+
+    -- Every desk with a peek, from what its last focused window is now (the reload, a window that moved desk).
+    function self.sync_all()
+        local ok, list = pcall(hl.get_workspaces)
+        if not ok or type(list) ~= "table" then return end
+        for _, ws in ipairs(list) do self.sync_desk(ws) end
+    end
+
+    -- The active window of a desk closes: the desk has none until the focus moves on (a window.active follows).
+    function self.window_closed(win)
+        local ws = read(win, "workspace")
+        local id = workspace_id(ws)
+        if not id or not lifted[id] then return end
+        if same_window(read(ws, "last_window"), win) then self.sync_desk(ws, false) end
+    end
+
+    -- Layout options and window rules of the config. Called by defaults/rules/modes.lua before every
+    -- other default rule (see the header for why).
+    function self.apply_config()
+        local c, present = self.config()
+        if not present then return self.apply_animation() end
+        local ids = {}
+        for k in pairs(c.workspaces) do ids[#ids + 1] = tonumber(k) end
+        table.sort(ids)
+
+        if c.mode == "scrolling" then hl.config({ general = { layout = "scrolling" } }) end
+        if self.scrolls_somewhere() then hl.config({ scrolling = M.SCROLLING_OPTIONS }) end
+        local base = c.mode == "scrolling" and base_layout() or nil
+        for _, id in ipairs(ids) do
+            local m = c.workspaces[tostring(id)]
+            if m == "scrolling" and c.mode ~= "scrolling" then
+                hl.workspace_rule({ workspace = tostring(id), layout = "scrolling" })
+            elseif m ~= "scrolling" and c.mode == "scrolling" then
+                hl.workspace_rule({ workspace = tostring(id), layout = base })
+            end
+        end
+        self.apply_animation()
+        self.apply_struts()
+
+        local rules = api.lib.rules
+        if c.mode == "floating" then
+            rules.named({ name = "hyprnux:mode:floating", match = { class = ".*" }, float = true, center = true })
+        end
+        for _, id in ipairs(ids) do
+            local m = c.workspaces[tostring(id)]
+            if m == "floating" and c.mode ~= "floating" then
+                rules.named({ name = "hyprnux:mode:ws:" .. id, match = { workspace = tostring(id) }, float = true, center = true })
+            elseif m ~= "floating" and c.mode == "floating" then
+                rules.named({ name = "hyprnux:mode:ws:" .. id, match = { workspace = tostring(id) }, tile = true })
+            end
+        end
+        -- The per-app rule, after the mode rules: an app that always floats floats in a tiling
+        -- workspace and in a floating one alike.
+        local literal = require(api.base .. "/lib/consumers").re2_literal
+        for i, app in ipairs(c.apps) do
+            rules.named({ name = "hyprnux:mode:app:" .. i, match = { class = literal(app) }, float = true })
+        end
+    end
+
+    -- Dispatchers: the float toggle only when the window is not already in the wanted state (the
+    -- toggle is the one proved form: `set` and `unset` of window.float are not).
+    local function toggle_float(sel)
+        hl.dispatch(hl.dsp.window.float({ action = "toggle", window = sel }))
+    end
+    local function retag(sel, add, remove)
+        if type(hl.dsp.window.tag) ~= "function" then return end
+        if remove then hl.dispatch(hl.dsp.window.tag({ tag = "-" .. remove, window = sel })) end
+        if add then hl.dispatch(hl.dsp.window.tag({ tag = "+" .. add, window = sel })) end
+    end
+
+    local function is_app(win, c)
+        local class = read(win, "class")
+        for _, app in ipairs(c.apps) do
+            if app == class then return true end
+        end
+        return false
+    end
+
+    -- Whether a floating window just opened was floated by a rule of a class or an app (not by the
+    -- mode): the class rules tag their windows hyprnux-<class> (lib/rules.lua).
+    local function floated_by_other(win, c, tags)
+        if is_app(win, c) then return true end
+        for name in pairs(tags) do
+            if name:find("^hyprnux%-") and not name:find("^hyprnux%-wm%-") then return true end
+        end
+        return false
+    end
+
+    -- Brings one window to the mode of its workspace: see the header. `opened`: the window has just
+    -- opened, so a floating one was floated by the rules of its workspace's mode.
+    function self.conform(win, opened)
+        local c, present = self.config()
+        if not present then return end
+        local sel = selector(win)
+        local id = workspace_id(read(win, "workspace"))
+        if not sel or not id then return end
+        local wanted = self.mode_for(id)
+        local tags = tags_of(win)
+        local recorded = "tiling"
+        for _, m in ipairs(M.MODES) do
+            if tags[TAG_MODE .. m] then recorded = m end
+        end
+        if recorded == wanted then return end
+
+        local floating = read(win, "floating") == true
+        local add, remove = TAG_MODE .. wanted, recorded ~= "tiling" and (TAG_MODE .. recorded) or nil
+        if wanted == "floating" then
+            if floating then
+                if opened and not floated_by_other(win, c, tags) then add = { add, TAG_FLOATED } end
+            else
+                toggle_float(sel)
+                add = { add, TAG_FLOATED }
+            end
+        elseif recorded == "floating" and tags[TAG_FLOATED] then
+            if floating then toggle_float(sel) end
+            remove = { remove, TAG_FLOATED }
+        end
+        local adds = type(add) == "table" and add or { add }
+        local removes = type(remove) == "table" and remove or { remove }
+        for _, t in ipairs(removes) do retag(sel, nil, t) end
+        for _, t in ipairs(adds) do retag(sel, t, nil) end
+    end
+
+    -- Every window of the new config: the live switch.
+    function self.sweep()
+        local ok, list = pcall(hl.get_windows)
+        if not ok or type(list) ~= "table" then return end
+        for _, win in ipairs(list) do
+            if read(win, "mapped") ~= false then self.conform(win, false) end
+        end
+    end
+
+    -- The handlers; none without the data file (see the header).
+    function self.install()
+        local _, present = self.config()
+        if not present then return end
+        hl.on("window.open", function(win) self.conform(win, true) end)
+        hl.on("window.move_to_workspace", function(win) self.conform(win, false) end)
+        hl.on("window.active", function(win) self.conform(win, false) end)
+        hl.on("config.reloaded", function() self.sweep() end)
+        -- The margins of the peek give way while the active window of a desk fills it: only with a peek to give way.
+        --   window.active        another window is now the desk's active one (it fills the desk or it does not)
+        --   window.fullscreen    the compositor's state changed (maximized, real fullscreen), not the client's alone
+        --   window.update_rules  the only event that follows the client's state (fake fullscreen); it fires for
+        --                        every window at every refresh, so sync_window leaves at once when nothing changed
+        --   window.close         the active window of a desk closed
+        --   window.move_to_workspace and config.reloaded: the desks are read again
+        if next(peek_ids) == nil then return end
+        hl.on("window.active", function(win) self.sync_desk(read(win, "workspace"), win) end)
+        hl.on("window.fullscreen", function(win) self.sync_window(win) end)
+        hl.on("window.update_rules", function(win) self.sync_window(win) end)
+        hl.on("window.close", function(win) self.window_closed(win) end)
+        hl.on("window.move_to_workspace", function() self.sync_all() end)
+        hl.on("config.reloaded", function() self.sync_all() end)
+    end
+
+    -- snap(arrow): the handler of SUPER + ALT + the arrows (defaults/binds/snap.lua gives it).
+    function self.set_snap(fn) snap = fn end
+
+    -- Whether the catalog's focus action `args` ({ direction = "l" }) has to look at the mode.
+    function self.wants_focus(args)
+        return type(args) == "table" and ARROW_OF[args.direction] ~= nil and (self.floats_somewhere() or self.scrolls_somewhere())
+    end
+
+    -- The mode that counts for a press: the one of the workspace of the focused window, else (an empty
+    -- workspace has no focused window) the one of the active workspace; nil on a special workspace.
+    function self.active_mode()
+        local ok, win = pcall(hl.get_active_window)
+        if ok and win ~= nil then return self.mode_of_window(win) end
+        local ok2, ws = pcall(hl.get_active_workspace)
+        local id = ok2 and workspace_id(ws) or nil
+        return id and self.mode_for(id) or nil
+    end
+
+    -- The scrolling meaning of a catalog action, as a bind function; nil when the action has none
+    -- here (SCROLLING_ACTIONS, SCROLLING_KEYS) or no workspace scrolls (and it is not scrolling-only).
+    -- `id`: the action's id; `key`: the combo's identity (binds.normalize's second value); `plain`: the
+    -- action as bound otherwise (a dispatcher or a function); `event`: the layout event dispatcher, or nil.
+    -- The mode that counts is decided at the press (active_mode); elsewhere than scrolling, `plain`
+    -- runs (nothing, if scrolling-only). The CTRL + SUPER arrows (VERTICAL_KEYS) follow the AXIS of the desks
+    -- (M.vertical), not the mode of the desk: on a vertical axis they exist on every desk (a desk that does not scroll
+    -- runs VERTICAL_KEYS, so the hook exists without any scrolling workspace), on a horizontal axis they have no
+    -- scrolling meaning at all, a desk set to Scrolling included (nil: the catalog's own action). A general Scrolling
+    -- mode, whose desks scroll, runs exactly what it ran before the axis existed.
+    function self.scroll_action(id, key, plain, event)
+        local keys = M.SCROLLING_KEYS[id]
+        local what, layout = M.SCROLLING_ACTIONS[id], true
+        if not what then what, layout = keys and keys[key], false end
+        if not what then return nil end
+        local only = M.SCROLLING_ONLY[id] == true
+        local axis = M.VERTICAL_KEYS[id] and M.VERTICAL_KEYS[id][key] or nil
+        if axis then
+            if not self.vertical() then return nil end
+        elseif not only and not self.scrolls_somewhere() then
+            return nil
+        end
+        return function()
+            if self.active_mode() == "scrolling" then
+                if type(what) == "table" then
+                    hl.dispatch(hl.dsp.focus(what))
+                elseif type(hl.dsp.layout) == "function" then
+                    hl.dispatch(hl.dsp.layout(what))
+                    if layout and event then hl.dispatch(event) end
+                end
+            elseif axis then
+                hl.dispatch(hl.dsp.focus(axis))
+            elseif not only then
+                if type(plain) == "function" then plain() else hl.dispatch(plain) end
+            end
+        end
+    end
+
+    -- The action of a plain arrow bind (`plain` is its dispatcher): on a floating workspace the
+    -- arrow snaps the focused window (like SUPER + ALT + the arrow), anywhere else it focuses as
+    -- before, between columns and inside a column on a scrolling workspace. The mode that counts is
+    -- the one of the workspace of the focused window at this press; with no window, the plain focus.
+    function self.focus_action(args, plain)
+        local direction = args.direction
+        return function()
+            local ok, win = pcall(hl.get_active_window)
+            local mode = ok and win ~= nil and self.mode_of_window(win) or nil
+            if mode == "floating" and snap then return snap(ARROW_OF[direction]) end
+            local msg = mode == "scrolling" and M.SCROLLING_FOCUS[direction] or nil
+            if msg and type(hl.dsp.layout) == "function" then return hl.dispatch(hl.dsp.layout(msg)) end
+            hl.dispatch(plain)
+        end
+    end
+
+    return self
+end
+
+return M

@@ -1,0 +1,18 @@
+# Hyprnux: clipboard history, images. cliphist.service stores one type per copy and prefers text,
+# so the image of a copy that also offers text (a browser's "Copy image") needs this second watcher;
+# cliphist drops the duplicate when a copy offers an image only.
+[Unit]
+Description=Clipboard history for images
+Documentation=https://github.com/sentriz/cliphist
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=simple
+# timeout ends a store stuck on a copy that never ends, or wl-paste --watch would wait on it forever.
+ExecStart=/usr/bin/wl-paste --type image --watch timeout -k 5 30 cliphist store
+Restart=on-failure
+
+[Install]
+WantedBy=hyprnux-session.target

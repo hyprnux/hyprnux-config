@@ -1,0 +1,91 @@
+bindd
+	modmask: 64
+	submap: 
+	key: Q
+	keycode: 0
+	catchall: false
+	description: Window: Close
+	dispatcher: __lua
+	arg: 6
+
+bindnd
+	modmask: 8
+	submap: 
+	key: F4
+	keycode: 0
+	catchall: false
+	description: Window: Remind how to close a window
+	dispatcher: __lua
+	arg: 8
+
+bindd
+	modmask: 64
+	submap: 
+	key: mouse:272
+	keycode: 0
+	catchall: false
+	description: Window: Move with the mouse
+	dispatcher: __lua
+	arg: 26
+
+bindd
+	modmask: 68
+	submap: 
+	key: Backslash
+	keycode: 0
+	catchall: false
+	description: Window: Resize to 640x480
+	dispatcher: __lua
+	arg: 32
+
+bindd
+	modmask: 64
+	submap: 
+	key: BracketLeft
+	keycode: 0
+	catchall: false
+	description: Window: Focus left
+	dispatcher: __lua
+	arg: 36
+
+bindd
+	modmask: 64
+	submap: 
+	key: SUPER + code:87
+	keycode: 0
+	catchall: false
+	description: Workspace: Go to workspace 1 (keypad)
+	dispatcher: __lua
+	arg: 200
+
+bindd
+	modmask: 64
+	submap: 
+	key: SUPER + code:88
+	keycode: 0
+	catchall: false
+	description: Workspace: Go to workspace 2 (keypad)
+	dispatcher: __lua
+	arg: 201
+
+bindd
+	modmask: 64
+	submap: 
+	key: SUPER + code:90
+	keycode: 0
+	catchall: false
+	description: Workspace: Go to workspace 10 (keypad)
+	dispatcher: __lua
+	arg: 209
+
+bindd
+	modmask: 72
+	submap: 
+	key: SUPER + ALT + code:87
+	keycode: 0
+	catchall: false
+	description: Window: Send to workspace 1 (keypad)
+	dispatcher: __lua
+	arg: 220
+
+

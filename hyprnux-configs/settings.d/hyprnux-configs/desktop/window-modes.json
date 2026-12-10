@@ -1,0 +1,108 @@
+{
+  "$schema": "https://docs.hyprnux.org/standard/schema/manifest-v1.schema.json",
+  "schemaVersion": 1,
+  "requires": ["providers@1"],
+  "app": "org.hyprnux.settings",
+  "id": "window-modes",
+  "name": "$configs.windowModes.name",
+  "icon": "grid-four",
+  "category": "Desktop",
+  "order": 42,
+  "group": "$settings.workspaces.group",
+  "configFile": "~/.config/hypr/hyprnux/window-modes.lua",
+  "configFormat": "hyprnux-window-modes",
+  "condition": {
+    "present": {
+      "hyprnuxBase": true
+    }
+  },
+  "providers": {
+    "hyprnux-window-modes": {
+      "exec": "/usr/lib/hyprnux-hyprland-settings/window-modes-provider",
+      "sha256": "e3b9b4da0bd0e7ba68fb51859eb56c24f2b6818ee1acf28b37dde11c791efb8e",
+      "protocol": 1,
+      "interpreter": "/usr/bin/sh"
+    }
+  },
+  "sections": [
+    {
+      "title": "$configs.windowModes.sections.general",
+      "controls": [
+        {
+          "type": "dropdown",
+          "key": "mode",
+          "label": "$configs.windowModes.mode.label",
+          "description": "$configs.windowModes.mode.description",
+          "default": "tiling",
+          "options": [
+            { "label": "$configs.windowModes.mode.options.tiling", "value": "tiling" },
+            { "label": "$configs.windowModes.mode.options.scrolling", "value": "scrolling" },
+            { "label": "$configs.windowModes.mode.options.floating", "value": "floating" }
+          ]
+        },
+        {
+          "type": "slider",
+          "key": "scrolling_peek",
+          "label": "$configs.windowModes.peek.label",
+          "description": "$configs.windowModes.peek.description",
+          "condition": { "key": "mode", "eq": "scrolling" },
+          "min": 0,
+          "max": 120,
+          "step": 1,
+          "default": 56,
+          "commitOn": "release",
+          "suffix": " px"
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$configs.windowModes.note.floated"
+        },
+        {
+          "type": "info",
+          "label": "",
+          "value": "$configs.windowModes.note.applied"
+        }
+      ]
+    },
+    {
+      "title": "$configs.windowModes.sections.perWorkspace",
+      "controls": [
+        {
+          "type": "info",
+          "label": "",
+          "value": "$configs.windowModes.note.follow"
+        },
+        {
+          "type": "keys_by_value",
+          "key": "workspaces",
+          "label": "",
+          "keySource": "number",
+          "min": 1,
+          "max": 99,
+          "options": [
+            { "label": "$configs.windowModes.workspaces.options.tiling", "value": "tiling" },
+            { "label": "$configs.windowModes.workspaces.options.scrolling", "value": "scrolling" },
+            { "label": "$configs.windowModes.workspaces.options.floating", "value": "floating" }
+          ],
+          "addLabel": "$configs.windowModes.workspaces.add"
+        }
+      ]
+    },
+    {
+      "title": "$configs.windowModes.sections.apps",
+      "controls": [
+        {
+          "type": "list",
+          "key": "floating_apps",
+          "label": "",
+          "description": "$configs.windowModes.floatingApps.description",
+          "addLabel": "$configs.windowModes.floatingApps.add",
+          "itemRules": {
+            "refuseEmpty": true
+          }
+        }
+      ]
+    }
+  ]
+}
