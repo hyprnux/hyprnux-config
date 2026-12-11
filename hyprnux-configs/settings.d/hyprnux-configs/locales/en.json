@@ -46,6 +46,7 @@
       "suspend": "Sleep",
       "powerOff": "Shut down",
       "powerMenu": "Power menu",
+      "powerKey": "Power key",
       "terminal": "Terminal",
       "fileManager": "File manager",
       "browser": "Browser",

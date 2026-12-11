@@ -384,6 +384,14 @@ return {
             defaults = { "CTRL + ALT + Delete" },
         },
         {
+            id = "powerKey",
+            label = "$configs.shortcuts.powerKey",
+            description = "Session: Power key",
+            icon = "power",
+            global = "quickshell:powerKey",
+            defaults = { "XF86PowerOff" },
+        },
+        {
             id = "terminal",
             label = "$configs.shortcuts.terminal",
             description = "App: Terminal",

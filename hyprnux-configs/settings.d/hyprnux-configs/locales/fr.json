@@ -46,6 +46,7 @@
       "suspend": "Mettre en veille",
       "powerOff": "Éteindre",
       "powerMenu": "Menu d'arrêt",
+      "powerKey": "Touche d'alimentation",
       "terminal": "Terminal",
       "fileManager": "Gestionnaire de fichiers",
       "browser": "Navigateur",
