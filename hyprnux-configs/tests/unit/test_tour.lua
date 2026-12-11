@@ -64,6 +64,7 @@ return function(T)
     local MAXIMIZE, FULLSCREEN = "global{quickshell:tourMaximize}", "global{quickshell:tourFullscreen}"
     local CLIPBOARD = "global{quickshell:tourClipboard}"
     local POWER_MENU = "global{quickshell:powerMenuToggle}"
+    local POWER_KEY = "global{quickshell:powerKey}"
     -- The launcher tap's cancel keys, as the shell binds them (non-consuming, beside the tap).
     local CANCEL_KEYS = { "CTRL + Super_L", "CTRL + Super_R", "SUPER + mouse:272", "SUPER + mouse:273", "SUPER + mouse:274",
         "SUPER + mouse:275", "SUPER + mouse:276", "SUPER + mouse:277", "SUPER + mouse_up", "SUPER + mouse_down" }
@@ -85,6 +86,7 @@ return function(T)
         "SUPER + Left = focus{{direction=\"l\"}} | Shell: Tour: focus the window on the left",
         "SUPER + Q = " .. CLOSE_DEMO .. " | Shell: Tour: close the window",
         "CTRL + ALT + Delete = " .. POWER_MENU .. " | Shell: Tour: open the power menu",
+        "XF86PowerOff = " .. POWER_KEY .. " | Shell: Tour: open the power menu",
         "SUPER + Space = " .. CHORD .. " | Shell: Tour: open the launcher",
         "SUPER + Right = focus{{direction=\"r\"}} | Shell: Tour: focus the window on the right",
         "SUPER + Super_L = " .. LAUNCHER .. " | Shell: Tour: open the launcher",
@@ -160,6 +162,7 @@ return function(T)
         T.eq(press(sim, "SUPER + V"), { CLIPBOARD })
         T.eq(press(sim, "SUPER + Space"), { CHORD })
         T.eq(press(sim, "CTRL + ALT + Delete"), { POWER_MENU })
+        T.eq(press(sim, "XF86PowerOff"), { POWER_KEY })
         -- The cancel keys share SUPER + mouse:272 and :274 with the drag: both run, the key reaches the drag.
         T.eq(press(sim, "SUPER + mouse:272"), { "window.drag{}", INTERRUPT })
         T.eq(press(sim, "SUPER + mouse:274"), { "window.drag{}", INTERRUPT })
@@ -352,6 +355,17 @@ return function(T)
         T.eq(sim.G.hyprnux.lib.binds.failures(), {})
     end)
 
+    T.test("tour: the power key opens the power menu in the tour too, and follows its override", function()
+        local sim = load()
+        T.eq(press(sim, "XF86PowerOff"), { POWER_KEY })
+        sim = load({ [OVERRIDES] = 'return { ["hyprnux-configs"] = { powerKey = { "SUPER + F12" } } }' })
+        T.eq(press(sim, "SUPER + F12"), { POWER_KEY })
+        T.eq(press(sim, "XF86PowerOff"), {})
+        sim = load({ [OVERRIDES] = 'return { ["hyprnux-configs"] = { powerKey = false } }' })
+        T.hasnt(tour_binds(sim), POWER_KEY)
+        T.eq(sim.G.hyprnux.lib.binds.failures(), {})
+    end)
+
     T.test("tour: every cancel key of the Super tap is in the tour, non-consuming, telling the shell", function()
         local sim = load()
         local b = sim.G.hyprnux.lib.binds
@@ -418,6 +432,7 @@ return function(T)
         T.hasnt(tour, "launcher")
         T.has(tour, "SUPER + Q = " .. CLOSE_DEMO)
         T.has(tour, "CTRL + ALT + Delete = " .. POWER_MENU)
+        T.has(tour, "XF86PowerOff = " .. POWER_KEY)
         T.has(tour, "Escape = global{quickshell:tourExit}")
         T.has(tour, "Escape = submap{reset}")
         T.has(tour, "switch:on:Lid Switch = function | Screen: Lid closed")

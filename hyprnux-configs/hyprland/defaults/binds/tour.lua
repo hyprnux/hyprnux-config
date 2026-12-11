@@ -9,7 +9,7 @@ global <const> *
 -- package is not installed, is not in it.
 --
 -- KEPT (the combo runs its own action): focus left/right/up/down, window drag, and the
--- power menu (the panic key). REPLACED (the combo sends the shell a quickshell:tour* global, so
+-- power menu and the power key (the panic keys). REPLACED (the combo sends the shell a quickshell:tour* global, so
 -- the real windows and workspaces stay as they are): the launcher (Super tap and SUPER + Space),
 -- close, float, pin, maximize and fullscreen the window, and the clipboard history (a real window
 -- may have focus during the tour: the real action would leave it floating, pinned or fullscreen
@@ -48,6 +48,7 @@ local KEPT = {
     { "hyprnux-configs/focusDown", "focus the window below" },
     { "hyprnux-configs/windowDrag", "move a window with the mouse" },
     { "hyprnux-configs/powerMenu", "open the power menu" },
+    { "hyprnux-configs/powerKey", "open the power menu" },
 }
 
 -- Practised on the shell's own desktops: the user's combo sends the shell a global instead, so the
