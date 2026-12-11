@@ -192,8 +192,8 @@ Without the file nothing changes: no rule, no event, the plain focus binds, gold
   `hyprnux-hyprland-settings window-modes reload`: one `Compositor::reload`, the call every `sync`
   command makes (no second reload path; nothing outside a session or without the base). The same run first copies
   the general mode into the `hyprland` store as `windowModeGeneral` (`window_modes::copy_general_mode`: `update_file`,
-  the other keys kept; only the utility can, the provider just transforms bytes): the Appearance page greys « Vertical
-  desktops » on it, and the gestures' default list follows the axis (`desktopsVertical` or `scrolling`). The reload recreates the Lua state, so the state lives on the windows as
+  the other keys kept; only the utility can, the provider just transforms bytes): the Window modes page's « Desktop
+  direction » choice follows it, and the gestures' default list follows the axis (`desktopsVertical` or `scrolling`). The reload recreates the Lua state, so the state lives on the windows as
   permanent tags: `hyprnux-wm-<mode>` (the mode last applied; none means tiling) and
   `hyprnux-wm-floated` (floating because of a mode). A window is conformed when its recorded mode
   differs from the wanted one (`window.open`, `window.move_to_workspace`, `config.reloaded`, and

@@ -109,6 +109,14 @@
         "label": "Neighboring windows preview",
         "description": "Visible width of the windows on each side."
       },
+      "deskDirection": {
+        "label": "Desktop direction",
+        "options": {
+          "horizontal": "Horizontal",
+          "vertical": "Vertical"
+        },
+        "scrolling": "Always vertical in Scrolling mode."
+      },
       "note": {
         "floated": "Windows you floated yourself stay floating.",
         "follow": "A workspace not listed follows the layout above.",

@@ -109,6 +109,14 @@
         "label": "Aperçu des fenêtres voisines",
         "description": "Largeur visible des fenêtres de chaque côté."
       },
+      "deskDirection": {
+        "label": "Sens des bureaux",
+        "options": {
+          "horizontal": "Horizontal",
+          "vertical": "Vertical"
+        },
+        "scrolling": "Toujours vertical en mode Défilant."
+      },
       "note": {
         "floated": "Vos fenêtres flottantes restent flottantes.",
         "follow": "Un bureau absent suit le choix ci-dessus.",

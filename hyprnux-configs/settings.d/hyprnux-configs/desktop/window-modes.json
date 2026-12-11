@@ -41,6 +41,24 @@
           ]
         },
         {
+          "type": "segmented",
+          "key": "desktopsVertical",
+          "store": "hyprland",
+          "default": false,
+          "label": "$configs.windowModes.deskDirection.label",
+          "options": [
+            { "label": "$configs.windowModes.deskDirection.options.horizontal", "value": false },
+            { "label": "$configs.windowModes.deskDirection.options.vertical", "value": true }
+          ],
+          "condition": { "key": "windowModeGeneral", "store": "hyprland", "ne": "scrolling" }
+        },
+        {
+          "type": "info",
+          "label": "$configs.windowModes.deskDirection.label",
+          "value": "$configs.windowModes.deskDirection.scrolling",
+          "condition": { "key": "windowModeGeneral", "store": "hyprland", "eq": "scrolling" }
+        },
+        {
           "type": "slider",
           "key": "scrolling_peek",
           "label": "$configs.windowModes.peek.label",

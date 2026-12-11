@@ -93,7 +93,7 @@ const WHERE_PINS: &str = "-- Workspace screens: Settings › Desktop › Workspa
 pub const UNSUPPORTED_COMMAND: &str = "unsupportedCommand";
 
 /// The `hyprland` store's key of the vertical desktops setting (the
-/// Appearance page's switch): a boolean, `settings.lua`'s
+/// Window modes page's « Desktop direction » choice): a boolean, `settings.lua`'s
 /// `desks_vertical` follows it.
 pub const DESKTOPS_VERTICAL_KEY: &str = "desktopsVertical";
 

@@ -999,4 +999,24 @@ return function(T)
         T.has(hyprland, '"hyprnux/window-modes"')
         T.has(T.read(T.base .. "/lib/consumers.lua"), "function M.window_modes(")
     end)
+
+    T.test("modes: the Window modes page offers the desktop direction outside Scrolling and a note in Scrolling, on one key", function()
+        local page = T.read(T.pkg .. "/settings.d/hyprnux-configs/desktop/window-modes.json")
+        -- the condition (the next `{...}` after a marker) of the control that carries the marker
+        local function condition(marker)
+            local at = page:find(marker, 1, true)
+            T.ok(at, marker .. " is on the page")
+            return T.ok(page:match('"condition": (%b{})', at), marker .. " has a condition")
+        end
+        local choice = condition('"key": "desktopsVertical"')
+        local note = condition('"value": "$configs.windowModes.deskDirection.scrolling"')
+        T.has(choice, '"ne": "scrolling"')
+        T.has(note, '"eq": "scrolling"')
+        for _, part in ipairs({ '"key": "windowModeGeneral"', '"store": "hyprland"' }) do
+            T.has(choice, part, "the choice")
+            T.has(note, part, "the note")
+        end
+        T.has(page, '{ "label": "$configs.windowModes.deskDirection.options.horizontal", "value": false }')
+        T.has(page, '{ "label": "$configs.windowModes.deskDirection.options.vertical", "value": true }')
+    end)
 end

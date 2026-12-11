@@ -43,9 +43,9 @@
 //!
 //! The same run keeps a copy of the general mode in the `hyprland` store
 //! ([`copy_general_mode`]): `windowModeGeneral`, the text of the
-//! file's `mode` as the base reads it. The Appearance page greys its
-//! « Vertical desktops » switch while the general mode is Scrolling (the
-//! desktops are vertical then anyway), and the gestures' defaults follow the
+//! file's `mode` as the base reads it. The Window modes page swaps its
+//! « Desktop direction » choice for a note while the general mode is Scrolling
+//! (the desktops are vertical then anyway), and the gestures' defaults follow the
 //! axis, both from this key: a page reads a store, never `window-modes.lua`.
 //! It belongs here, after the save, for the same reason as the reload: the
 //! provider only transforms bytes, and `~/.config/hyprnux` is a folder it is

@@ -1,6 +1,6 @@
 # Hyprnux: one reload of the Hyprland config after Settings saved the desktop modes (started by
 # hyprnux-window-modes.path). The utility first copies the general mode into the hyprland store
-# (windowModeGeneral, which the Appearance page and the gestures' defaults read), then makes the
+# (windowModeGeneral, which the Window modes page and the gestures' defaults read), then makes the
 # same Compositor::reload call as the sync commands of the other pages and answers with one JSON
 # line (journal). The "-" is for a machine
 # without hyprnux-hyprland-settings (an optional package): then there is nothing to run and nothing
