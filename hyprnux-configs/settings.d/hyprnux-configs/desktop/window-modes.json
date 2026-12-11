@@ -70,27 +70,12 @@
           "default": 56,
           "commitOn": "release",
           "suffix": " px"
-        },
-        {
-          "type": "info",
-          "label": "",
-          "value": "$configs.windowModes.note.floated"
-        },
-        {
-          "type": "info",
-          "label": "",
-          "value": "$configs.windowModes.note.applied"
         }
       ]
     },
     {
       "title": "$configs.windowModes.sections.perWorkspace",
       "controls": [
-        {
-          "type": "info",
-          "label": "",
-          "value": "$configs.windowModes.note.follow"
-        },
         {
           "type": "keys_by_value",
           "key": "workspaces",

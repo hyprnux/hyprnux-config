@@ -117,11 +117,6 @@
         },
         "scrolling": "Toujours vertical en mode Défilant."
       },
-      "note": {
-        "floated": "Vos fenêtres flottantes restent flottantes.",
-        "follow": "Un bureau absent suit le choix ci-dessus.",
-        "applied": "Les fenêtres ouvertes suivent, sans redémarrer."
-      },
       "workspaces": {
         "add": "Ajouter un bureau",
         "options": {

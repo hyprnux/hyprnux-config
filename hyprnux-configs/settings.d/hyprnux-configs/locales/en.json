@@ -117,11 +117,6 @@
         },
         "scrolling": "Always vertical in Scrolling mode."
       },
-      "note": {
-        "floated": "Windows you floated yourself stay floating.",
-        "follow": "A workspace not listed follows the layout above.",
-        "applied": "Open windows follow the change, no restart."
-      },
       "workspaces": {
         "add": "Add a workspace",
         "options": {
