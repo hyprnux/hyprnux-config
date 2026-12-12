@@ -84,6 +84,27 @@ fn dev_trees(root: &Path, name: &str) -> Vec<PathBuf> {
     trees.into_iter().map(|(_, tree)| tree).collect()
 }
 
+/// The number of actions in the `*.json` catalogs directly in `folders`.
+fn catalog_actions(folders: &[PathBuf]) -> usize {
+    let mut total = 0;
+    for folder in folders {
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let catalog: Value = serde_json::from_str(&text)
+                .unwrap_or_else(|_| panic!("{} is not valid JSON", path.display()));
+            total += catalog["actions"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{} has no \"actions\" array", path.display()))
+                .len();
+        }
+    }
+    total
+}
+
 /// A test folder holding `home/`, `config/` (`XDG_CONFIG_HOME`) and
 /// `state/` (`XDG_STATE_HOME`).
 struct Sandbox {
@@ -347,7 +368,9 @@ fn provider_answers_settings_on_its_standard_input() {
 
 /// The tracked catalogs against the tracked pages' categories, the
 /// report kept in `tests/golden/check-shortcuts.txt`
-/// (`HYPRNUX_GOLDEN=bless` writes it).
+/// (`HYPRNUX_GOLDEN=bless` writes it). Some catalogs belong to other
+/// packages, so the action count is read from the catalogs passed here: the
+/// golden holds the placeholder `{actions}` in its place.
 #[test]
 fn check_shortcuts_passes_on_the_tracked_catalogs() {
     // The golden counts the shell's catalog too: without a checkout around
@@ -362,18 +385,31 @@ fn check_shortcuts_passes_on_the_tracked_catalogs() {
         args.push("--pages".to_string());
         args.push(pages.display().to_string());
     }
-    for catalogs in dev_trees(&root, "shortcuts.d") {
+    let catalog_folders = dev_trees(&root, "shortcuts.d");
+    for catalogs in &catalog_folders {
         args.push(catalogs.display().to_string());
     }
+    let actions = catalog_actions(&catalog_folders);
+    assert!(actions > 0, "the catalogs hold no action");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = sandbox.command(&args).output().unwrap();
     let report = String::from_utf8(output.stdout).unwrap();
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/check-shortcuts.txt");
+    const PLACEHOLDER: &str = "{actions}";
     if std::env::var("HYPRNUX_GOLDEN").as_deref() == Ok("bless") {
         std::fs::create_dir_all(golden.parent().unwrap()).unwrap();
-        std::fs::write(&golden, &report).unwrap();
+        let counted = format!(", {actions} actions,");
+        let blessed = report.replacen(&counted, &format!(", {PLACEHOLDER} actions,"), 1);
+        std::fs::write(&golden, blessed).unwrap();
     }
-    assert_eq!(report, std::fs::read_to_string(&golden).unwrap());
+    let template = std::fs::read_to_string(&golden).unwrap();
+    assert_eq!(
+        template.matches(PLACEHOLDER).count(),
+        1,
+        "the golden must hold {PLACEHOLDER} exactly once"
+    );
+    let expected = template.replace(PLACEHOLDER, &actions.to_string());
+    assert_eq!(report, expected);
     assert_eq!(output.status.code(), Some(0), "{report}");
 }
 
