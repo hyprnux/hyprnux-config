@@ -11,14 +11,14 @@
 //! a [`Compositor::Fixture`] by hand instead — and a *release* build
 //! refuses outright (rather than silently falling back to [`Compositor::
 //! Real`]) whenever a fixture/override env var is set that it has no way
-//! to honor, including — night-review follow-up — another seam's own
+//! to honor, including another seam's own
 //! (`crate::xdg::QA_FIXTURE_ENV_VARS`, the same list `shell_ipc` checks:
 //! this seam has no fixture of its own for any of those either). A debug
 //! build additionally refuses ([`decide_real`]) when the fixture path it
 //! was given isn't absolute, or when neither fixture env var is set but
 //! `$HOME` itself isn't the real, passwd-derived home
 //! ([`crate::xdg::protected_home`], never the spoofable `$HOME` env var
-//! itself — night-review follow-up: the old rule only ever compared
+//! itself — the old rule only ever compared
 //! `XDG_CONFIG_HOME` against it, so `HOME` alone redirected with
 //! `XDG_CONFIG_HOME` left unset — which falls back to `$HOME/.config`,
 //! never compared against anything — read as "nothing redirected" and
@@ -168,7 +168,7 @@ pub(crate) fn decide(
 /// reason `shell_ipc::decide`/`keybinds::roots::decide` take it as a
 /// parameter.
 ///
-/// Night-review follow-up: `$HOME` itself must be the real, passwd-derived
+/// `$HOME` itself must be the real, passwd-derived
 /// home, not only `XDG_CONFIG_HOME` — see the module doc for the gap this
 /// closes (`HOME` alone redirected, `XDG_CONFIG_HOME` left unset). The
 /// home rule is `shell_ipc::decide`'s, the one shared
@@ -994,7 +994,7 @@ mod tests {
         );
     }
 
-    /// Night-review follow-up (item 4): `$HOME` alone redirected, with
+    /// `$HOME` alone redirected, with
     /// `XDG_CONFIG_HOME` left unset — the exact gap the old rule (which
     /// only ever compared `XDG_CONFIG_HOME` against the real home) missed,
     /// since an unset `XDG_CONFIG_HOME` was never compared against
