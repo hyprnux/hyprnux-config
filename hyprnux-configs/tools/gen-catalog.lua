@@ -14,16 +14,10 @@ local OUT = PKG .. "/hyprland/defaults/binds/catalog.lua"
 -- Commands of this package are written with their installed path in the JSON (what Settings
 -- runs); the generated catalog runs them from wherever the base is loaded (a dev checkout too).
 local INSTALLED = "/usr/share/hyprnux/hyprland"
--- The icon names a catalog may give (`icon`): the shell's Phosphor map, the names it draws. The shell is next to this
--- package (a build tree, a checkout that holds both in packages/), or in the packages folder of the checkout around it, three folders up
--- (this package is one folder deeper in the hyprnux-config component); a copy of this package alone has none.
--- Lua comments with `--`, which the package tooling does not read as a declaration: the next line sits in a block.
---[[
-# hyprnux-inputs: packages/hyprnux-shell/assets/icons/phosphor.json -- the shell's Phosphor icon map, the names a catalog may give
-]]
+-- The icon names a catalog may give (`icon`): the shell's Phosphor map, the names it draws. The tool reads the copy of that map kept
+-- in this package (tools/data/foreign/hyprnux-shell/...), equal to the shell's file, so it needs no other component.
 local ICON_FILES = {
-    PKG .. "/../hyprnux-shell/assets/icons/phosphor.json",
-    PKG .. "/../../../packages/hyprnux-shell/assets/icons/phosphor.json",
+    PKG .. "/tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json",
 }
 -- The catalog's translations: a `shortLabel` key must resolve in each of them.
 local LOCALES = { en = PKG .. "/settings.d/hyprnux-configs/locales/en.json", fr = PKG .. "/settings.d/hyprnux-configs/locales/fr.json" }
@@ -210,7 +204,7 @@ local function is_icon(name)
     if not names then
         if not said_no_icons then
             said_no_icons = true
-            io.stderr:write("skipped: packages/hyprnux-shell/assets/icons/phosphor.json is not in this repository\n")
+            io.stderr:write("skipped: tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json is not in this package\n")
         end
         return type(name) == "string"
     end

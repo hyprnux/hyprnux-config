@@ -36,7 +36,10 @@ fn checkout_root() -> Option<PathBuf> {
     [3_usize, 4]
         .into_iter()
         .filter_map(|up| manifest.ancestors().nth(up))
-        .find(|root| root.join("packages/hyprnux-shell").is_dir())
+        .find(|root| {
+            root.join("packages/hyprnux-shell").is_dir()
+                || root.join("components/hyprnux-shell/hyprnux-shell").is_dir()
+        })
         .map(Path::to_path_buf)
 }
 

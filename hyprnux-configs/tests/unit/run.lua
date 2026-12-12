@@ -31,7 +31,8 @@ local function checkout_root()
     local two = PKG:match("^(.*)/[^/]+/[^/]+$")
     local three = two and two:match("^(.*)/[^/]+$")
     for _, root in ipairs({ two or false, three or false }) do
-        local d = root and io.open(root .. "/packages/hyprnux-shell", "r")   -- opening a directory succeeds on Linux
+        local d = root and (io.open(root .. "/packages/hyprnux-shell", "r")   -- opening a directory succeeds on Linux
+            or io.open(root .. "/components/hyprnux-shell/hyprnux-shell", "r"))
         if d then
             d:close()
             return root

@@ -55,7 +55,9 @@ fi
 OUT=${RUN_ALL_OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/hyprnux-configs/run-all}
 case "$OUT/" in "$PKG"/*) echo "run-all: RUN_ALL_OUT must be outside the package ($OUT)" >&2; exit 1 ;; esac
 mkdir -p "$OUT"
-SHELL_SHORTCUTS_DIR=${SHELL_SHORTCUTS_DIR:-${REPO:+$REPO/packages/hyprnux-shell/shortcuts.d}}
+SHELL_SHORTCUTS_DIR=${SHELL_SHORTCUTS_DIR:-${REPO:+$REPO/components/hyprnux-shell/hyprnux-shell/shortcuts.d}}
+# A build tree keeps the shell at packages/hyprnux-shell.
+[[ -z $REPO || -d $SHELL_SHORTCUTS_DIR ]] || SHELL_SHORTCUTS_DIR=$REPO/packages/hyprnux-shell/shortcuts.d
 if [[ -z ${SHORTCUTS_EXTRA:-} && -n $SHELL_SHORTCUTS_DIR && -f $SHELL_SHORTCUTS_DIR/hyprnux-shell.json ]]; then
     export SHORTCUTS_EXTRA="$SHELL_SHORTCUTS_DIR/hyprnux-shell.json"
 fi
@@ -126,7 +128,8 @@ else
     page_args=()
     own_pages=
     if [[ -n $REPO ]]; then
-        for d in "$REPO"/packages/*/settings.d; do
+        for d in "$REPO"/packages/*/settings.d "$REPO"/components/hyprnux-shell/*/settings.d; do
+            [[ -d $d ]] || continue
             page_args+=(--pages "$d")
             [[ $d -ef $PKG/settings.d ]] && own_pages=1
         done

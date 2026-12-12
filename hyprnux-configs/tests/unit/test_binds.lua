@@ -393,6 +393,7 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
         for _, c in ipairs(list) do sources[#sources + 1] = c.cat.source end
         T.has(sources, "hyprnux-configs")
         local shell = io.open(T.repo .. "/packages/hyprnux-shell/shortcuts.d")   -- the shell is in this checkout
+            or io.open(T.repo .. "/components/hyprnux-shell/hyprnux-shell/shortcuts.d")
         if shell then shell:close(); T.has(sources, "hyprnux-shell") end
         T.eq(duplicates(list), {})
         local clash = { { cat = { source = "a", actions = { { id = "x", defaults = { "SUPER + V" } } } } },

@@ -19,7 +19,10 @@ fn checkout_root() -> Option<std::path::PathBuf> {
     [3_usize, 4]
         .into_iter()
         .filter_map(|up| manifest.ancestors().nth(up))
-        .find(|root| root.join("packages/hyprnux-shell").is_dir())
+        .find(|root| {
+            root.join("packages/hyprnux-shell").is_dir()
+                || root.join("components/hyprnux-shell/hyprnux-shell").is_dir()
+        })
         .map(Path::to_path_buf)
 }
 
@@ -37,6 +40,7 @@ fn package_dirs(name: &str) -> Vec<std::path::PathBuf> {
         root.join("packages").join(name),
         components.join("hyprnux-toolkit").join(name),
         components.join("hyprnux-pets").join(name),
+        components.join("hyprnux-shell").join(name),
         components.join(name),
     ]
 }

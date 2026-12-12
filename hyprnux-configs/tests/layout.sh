@@ -18,7 +18,7 @@
 layout_root() {
     local up
     for up in "$PKG/../.." "$PKG/../../.."; do
-        if [[ -d $up/packages/hyprnux-shell ]]; then
+        if [[ -d $up/packages/hyprnux-shell || -d $up/components/hyprnux-shell/hyprnux-shell ]]; then
             (cd -- "$up" && pwd)
             return 0
         fi
