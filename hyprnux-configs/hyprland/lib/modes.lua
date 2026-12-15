@@ -5,8 +5,9 @@ global <const> *
 --   scrolling  Hyprland's own scrolling layout (general:layout = "scrolling")
 --   floating   every window opens floating (window rules: there is no floating layout)
 --
--- The choice comes from ~/.config/hypr/hyprnux/window-modes.lua, written by the Settings page of this
--- package (settings-provider/src/window_modes.rs), literals only (CONTRIBUTING.md rule 9):
+-- The choice comes from two files, both literals only (CONTRIBUTING.md rule 9). The person's own file,
+-- ~/.config/hypr/hyprnux/window-modes.lua, is written by the Settings page of this package
+-- (settings-provider/src/window_modes.rs) and carries what the person chose:
 --
 --   return {
 --       mode = "tiling",                          -- the general mode; missing or unknown: tiling
@@ -15,11 +16,21 @@ global <const> *
 --       scrolling_peek = 56,                      -- px of the neighbouring windows seen on each side of a scrolling workspace (0 to 120)
 --   }
 --
--- Without the file nothing here does anything: no rule, no event, no option, the plain focus binds. The one
--- thing that does not need it is the axis of the desks (M.vertical): the setting `desks_vertical` of
+-- The theme level, $XDG_STATE_HOME/hyprnux/theme/window-modes.lua (~/.local/state/... when that is unset),
+-- is written by Hyprnux from the active desktop theme and may set two of those keys, `mode` and `scrolling_peek`
+-- (the same values, each one optional). Each key follows, in this order, the person's file, then the theme
+-- level, then the base's own value (tiling, M.PEEK_DEFAULT): a key the person's file carries, even with a bad
+-- value, masks the theme level. `workspaces` and `floating_apps` are the person's file's alone.
+-- M.settings gives the result; every reader goes through it.
+--
+-- Without either file nothing here does anything: no rule, no event, no option, the plain focus binds. The
+-- one thing that does not need them is the axis of the desks (M.vertical): the setting `desks_vertical` of
 -- hyprnux/settings.lua alone makes the desks vertical (their animation and their keys).
--- An unknown value is reported once (the consumer M.window_modes of lib/consumers.lua returns the
--- problems of parse) and counts as "follow the general mode" (workspaces) or tiling (general).
+-- An unknown value of the person's file is reported once (the consumer M.window_modes of lib/consumers.lua
+-- returns the problems of parse) and counts as "follow the general mode" (workspaces) or tiling (general).
+-- A bad value of the theme level is reported once too (M.new's config, under that file's name), and the
+-- key is ignored: the base's own value applies. A key of the theme level this base does not know is ignored
+-- without a report (a newer writer may add keys); the step of the file in report_text counts them.
 --
 -- What each part relies on (Hyprland 0.57.2, /usr/share/hypr/stubs/hl.meta.lua unless said):
 --   * general:layout accepts "scrolling" (stub option "general.layout"), and hl.workspace_rule has `layout` (stub line 681).
@@ -46,15 +57,19 @@ local M = {}
 
 M.MODES = { "tiling", "scrolling", "floating" }
 M.FILE = "hyprnux/window-modes"
+-- The theme level, read from the state folder by api.state_data (header).
+M.THEME_FILE = "hyprnux/theme/window-modes"
 M.WORKSPACE_MAX = 99
 M.APPS_MAX = 200
 M.APP_LEN_MAX = 120
--- The peek of the neighbouring windows on a scrolling workspace, in pixels: what the file says when it says
--- nothing, and the highest value (the lowest is 0: no margin, Hyprland's own layout).
+-- The peek of the neighbouring windows on a scrolling workspace, in pixels: what applies when neither file says
+-- anything, and the highest value (the lowest is 0: no margin, Hyprland's own layout).
 M.PEEK_DEFAULT = 56
 M.PEEK_MAX = 120
 local IS_MODE = { tiling = true, scrolling = true, floating = true }
 local KNOWN = { mode = true, workspaces = true, floating_apps = true, scrolling_peek = true }
+-- The keys the theme level may carry.
+local THEME_KNOWN = { mode = true, scrolling_peek = true }
 local TAG_MODE, TAG_FLOATED = "hyprnux-wm-", "hyprnux-wm-floated"
 M.TAG_FLOATED = TAG_FLOATED
 
@@ -107,8 +122,8 @@ M.SCROLLING_ANIMATION = "slidevert"
 --   * the style of the global workspaces animation (slidevert or slide, apply_animation below);
 --   * the CTRL + SUPER arrows (VERTICAL_KEYS below, scroll_action);
 --   * the default touchpad gestures (lib/gestures.lua DEFAULTS_VERTICAL), when the user has saved no list.
--- It reads `api.data` (cached per load), so it can be asked from a layer that runs before the modes' instance
--- exists (defaults/gestures.lua).
+-- It reads `api.data` and `api.state_data` (cached per load), so it can be asked from a layer that runs before the
+-- modes' instance exists (defaults/gestures.lua).
 M.SETTINGS_FILE = "hyprnux/settings"
 -- Whether the setting "desks vertical" is on: `desks_vertical = true` in hyprnux/settings.lua, the boolean true only
 -- (the setting alone, whatever the general mode; M.vertical adds the general Scrolling mode).
@@ -119,7 +134,7 @@ function M.desks_setting(api)
 end
 function M.vertical(api)
     if M.desks_setting(api) then return true end
-    return type(api) == "table" and type(api.data) == "function" and M.parse(api.data(M.FILE)).mode == "scrolling"
+    return type(api) == "table" and type(api.data) == "function" and (M.settings(api)).mode == "scrolling"
 end
 
 -- CTRL + SUPER + the arrows follow the AXIS of the desks (M.vertical), on every desk whatever its own mode. On a
@@ -243,6 +258,53 @@ function M.parse(d)
     return cfg, problems
 end
 
+-- The validated values of a theme level (nil: no file), as { mode = ?, scrolling_peek = ? } with the keys that
+-- are good, the problems found (a bad value of a known key: the key is ignored, so the base's own value applies,
+-- nothing is bounded) and the names of the keys this base does not know, sorted (not problems: a newer writer
+-- may add keys). Never raises.
+function M.parse_theme(d)
+    local values, problems, unknown = {}, {}, {}
+    if d == nil then return values, problems, unknown end
+    if type(d) ~= "table" then return values, { "expected a table" }, unknown end
+    for k in pairs(d) do
+        if not THEME_KNOWN[k] then unknown[#unknown + 1] = tostring(k) end
+    end
+    table.sort(unknown)
+    if d.mode ~= nil then
+        if type(d.mode) == "string" and IS_MODE[d.mode] then values.mode = d.mode
+        else problems[#problems + 1] = "mode: expected tiling, scrolling or floating; ignored" end
+    end
+    local peek = d.scrolling_peek
+    if peek ~= nil then
+        if type(peek) == "number" and peek >= 0 and peek <= M.PEEK_MAX and peek == math.floor(peek) then
+            values.scrolling_peek = math.floor(peek)
+        else
+            problems[#problems + 1] = "scrolling_peek: expected a whole number from 0 to " .. M.PEEK_MAX .. "; ignored"
+        end
+    end
+    return values, problems, unknown
+end
+
+-- The settings in force, from the person's file and the theme level (header): the validated settings as
+-- parse gives them (the person's `mode` and `scrolling_peek`, else the theme level's good value, else the
+-- base's own), whether anything acts (the person's file exists, or the theme level gives a good key), and what
+-- was found in the theme level: { values, problems, unknown, present, err }. Never raises. An api without
+-- `data` or `state_data` has no such file.
+function M.settings(api)
+    local person, theme_value, theme_err
+    if type(api) == "table" then
+        if type(api.data) == "function" then person = api.data(M.FILE) end
+        if type(api.state_data) == "function" then theme_value, theme_err = api.state_data(M.THEME_FILE) end
+    end
+    local cfg = M.parse(person)
+    local values, problems, unknown = M.parse_theme(theme_value)
+    local said = type(person) == "table" and person or {}
+    if said.mode == nil and values.mode ~= nil then cfg.mode = values.mode end
+    if said.scrolling_peek == nil and values.scrolling_peek ~= nil then cfg.peek = values.scrolling_peek end
+    local info = { values = values, problems = problems, unknown = unknown, present = theme_value ~= nil, err = theme_err }
+    return cfg, person ~= nil or next(values) ~= nil, info
+end
+
 -- A field of a Hyprland object (userdata through a metatable): nil when unknown or expired.
 local function read(h, key)
     if type(h) ~= "table" and type(h) ~= "userdata" then return nil end
@@ -306,14 +368,35 @@ function M.new(api)
     -- starts from the peek everywhere and config.reloaded looks again.
     local peek_ids, lifted = {}, {}
 
-    -- The settings of this run: read once from the data file (cached by api.data in any layer).
-    -- `loaded` is whether the file exists: only then does anything here act.
+    -- What the theme level said, once per run: each bad value is reported under the file's name, and a step
+    -- of report_text tells how it went (only for a file that is there). A key this base does not know only
+    -- counts in the step's detail.
+    local function note_theme(info)
+        if type(api.state_file) ~= "function" then return end
+        local file = api.state_file(M.THEME_FILE)
+        local where = type(api.short) == "function" and api.short(file) or file
+        if type(api.report) == "function" then
+            for _, msg in ipairs(info.problems) do api.report(where, msg) end
+        end
+        if type(api.note) ~= "function" or not (info.present or info.err) then return end
+        local detail = {}
+        if info.err then detail[#detail + 1] = info.err end
+        if #info.problems > 0 then detail[#detail + 1] = #info.problems .. " problem(s)" end
+        if #info.unknown > 0 then
+            detail[#detail + 1] = ("%d key(s) this base does not know, ignored: %s"):format(#info.unknown, table.concat(info.unknown, ", "))
+        end
+        local status = info.err and "failed" or (#info.problems > 0 and "warn" or "ok")
+        api.note("defaults", "state", file, status, #detail > 0 and table.concat(detail, "; ") or nil)
+    end
+
+    -- The settings of this run (M.settings): read once from the data files (cached by api.data and
+    -- api.state_data in any layer). `loaded` is whether anything is there to act on: the person's file, or a
+    -- good key of the theme level. Only then does anything here act.
     function self.config()
         if not cfg then
-            local value
-            if type(api.data) == "function" then value = api.data(M.FILE) end
-            cfg = M.parse(value)
-            loaded = value ~= nil
+            local info
+            cfg, loaded, info = M.settings(api)
+            note_theme(info)
         end
         return cfg, loaded
     end
@@ -575,7 +658,7 @@ function M.new(api)
         end
     end
 
-    -- The handlers; none without the data file (see the header).
+    -- The handlers; none while there is no file to act on (see the header).
     function self.install()
         local _, present = self.config()
         if not present then return end

@@ -27,6 +27,12 @@ pub fn config_home_var() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
 }
 
+/// `$XDG_STATE_HOME` as written (unset: `None`), never interpreted.
+#[cfg_attr(test, allow(dead_code))]
+pub fn state_home_var() -> Option<PathBuf> {
+    std::env::var_os("XDG_STATE_HOME").map(PathBuf::from)
+}
+
 /// `$HOME` when it is absolute. The utility runs with the environment
 /// Settings hands it (`HOME` among the few variables it passes): no
 /// passwd lookup stands in for a missing one.
@@ -46,6 +52,23 @@ pub fn config_home_of(xdg_config_home: Option<&Path>, home: Option<&Path>) -> Op
     usable(xdg_config_home)
         .map(Path::to_path_buf)
         .or_else(|| usable(home).map(|home| home.join(".config")))
+}
+
+/// `$XDG_STATE_HOME` per the XDG spec (an empty or relative value is
+/// ignored, `$HOME/.local/state` applies); `None` with no home folder known.
+/// The folder of what a Hyprnux program generates for the account and
+/// nobody edits (the theme level of the window modes).
+#[cfg_attr(test, allow(dead_code))]
+pub fn state_home() -> Option<PathBuf> {
+    state_home_of(state_home_var().as_deref(), home_dir().as_deref())
+}
+
+/// [`state_home`]'s rule for `XDG_STATE_HOME` and `HOME` as written, the
+/// one of [`config_home_of`] with another default folder.
+pub fn state_home_of(xdg_state_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
+    usable(xdg_state_home)
+        .map(Path::to_path_buf)
+        .or_else(|| usable(home).map(|home| home.join(".local").join("state")))
 }
 
 /// Settings' release rule for its config folder (`launch::decide` with no
@@ -327,6 +350,27 @@ mod tests {
             Some(PathBuf::from("/home/someone/.config"))
         );
         assert_eq!(config_home_of(Some(Path::new("rel")), None), None);
+    }
+
+    /// The state folder follows the config folder's rule: the variable when
+    /// it is absolute, else `<HOME>/.local/state`.
+    #[test]
+    fn the_state_home_is_the_variable_when_usable_else_the_home_s_local_state() {
+        let home = Some(Path::new("/users/someone"));
+        let local = Some(PathBuf::from("/users/someone/.local/state"));
+        assert_eq!(
+            state_home_of(Some(Path::new("/var/st")), home),
+            Some(PathBuf::from("/var/st"))
+        );
+        assert_eq!(state_home_of(None, home), local);
+        assert_eq!(state_home_of(Some(Path::new("")), home), local);
+        assert_eq!(state_home_of(Some(Path::new("rel/st")), home), local);
+        assert_eq!(state_home_of(Some(Path::new("rel/st")), None), None);
+        assert_eq!(state_home_of(None, Some(Path::new("relative"))), None);
+        assert_eq!(
+            state_home_of(Some(Path::new("/var/st")), None),
+            Some(PathBuf::from("/var/st"))
+        );
     }
 
     /// A `hyprnux-qa` folder is a bench; the former scratch folder of the

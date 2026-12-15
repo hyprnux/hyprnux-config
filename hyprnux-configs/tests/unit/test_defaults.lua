@@ -461,7 +461,8 @@ return function(T)
 
     T.test("session: a save of the desktop modes reloads Hyprland through the utility, watched by a path unit", function()
         local p = unit_file("hyprnux-window-modes.path")
-        T.eq(p["Path.PathChanged"], { "%E/hypr/hyprnux/window-modes.lua" }, "the data file the base reads")
+        T.eq(p["Path.PathChanged"], { "%E/hypr/hyprnux/window-modes.lua", "%S/hyprnux/theme/window-modes.lua" },
+            "the two data files the base reads: the person's, and the theme level in the state folder")
         T.eq(p["Path.Unit"], { "hyprnux-window-modes.service" })
         T.eq(p["Path.TriggerLimitIntervalSec"], { "0" }, "no failed state to reset")
         T.eq(p["Unit.PartOf"], { "graphical-session.target" })

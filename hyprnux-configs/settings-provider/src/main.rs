@@ -25,6 +25,12 @@
 //! - `window-modes sync-store`: only that copy, without a reload, run once at
 //!   the start of the session by the user unit
 //!   `hyprnux-window-modes-store.service` ([`window_modes`]);
+//! - `window-modes theme-set`, `window-modes effective`,
+//!   `window-modes person-clear`, `window-modes person-restore`: the theme
+//!   level of the window modes (what an active desktop theme says of the general
+//!   mode and the scrolling peek, one level under the person's file),
+//!   JSON on standard input and output, one line on standard error and a
+//!   non-zero exit code on a failure ([`window_modes`]);
 //! - `check-shortcuts [--pages DIR]… [DIR…]`: the `shortcuts.d` catalogs'
 //!   consistency report, exit 1 on an error ([`checker`]); with `DIR`s,
 //!   only those catalogs; with `--pages`, only those page folders for the
@@ -119,6 +125,8 @@ const USAGE: &str = "usage: hyprnux-hyprland-settings state | sync | provider | 
                      hyprnux-hyprland-settings special-workspaces state\n       \
                      hyprnux-hyprland-settings special-workspaces sync [--retry-reload] [--apps JSON]\n       \
                      hyprnux-hyprland-settings window-modes reload | window-modes sync-store\n       \
+                     hyprnux-hyprland-settings window-modes theme-set | window-modes person-restore (JSON on standard input)\n       \
+                     hyprnux-hyprland-settings window-modes effective | window-modes person-clear\n       \
                      hyprnux-hyprland-settings workspaces state [--count N]\n       \
                      hyprnux-hyprland-settings apps state | apps sync [--retry-reload] [--command ROLE COMMAND]...";
 
@@ -169,6 +177,28 @@ fn main() -> ExitCode {
             } else {
                 printed
             }
+        }
+        ("window-modes", [word]) if word == "theme-set" => {
+            let session = input_session::InputSession::from_env();
+            answer(
+                "theme-set",
+                read_stdin().and_then(|input| window_modes::theme_set(&session, &input)),
+            )
+        }
+        ("window-modes", [word]) if word == "effective" => answer(
+            "effective",
+            window_modes::effective(&input_session::InputSession::from_env()),
+        ),
+        ("window-modes", [word]) if word == "person-clear" => answer(
+            "person-clear",
+            window_modes::person_clear(&input_session::InputSession::from_env()),
+        ),
+        ("window-modes", [word]) if word == "person-restore" => {
+            let session = input_session::InputSession::from_env();
+            answer(
+                "person-restore",
+                read_stdin().and_then(|input| window_modes::person_restore(&session, &input)),
+            )
         }
         ("window-modes", _) => usage_because("window-modes", "no such window-modes command"),
         ("check-shortcuts", rest) => check_shortcuts(rest),
@@ -232,6 +262,24 @@ fn print_text(text: &str) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// What a command that takes JSON gives: `value` as one JSON line (exit 0),
+/// or one line on standard error and a non-zero exit code.
+fn answer(command: &str, value: Result<impl serde::Serialize, String>) -> ExitCode {
+    match value {
+        Ok(value) => print_json(&value),
+        Err(why) => {
+            let line = why.replace(['\n', '\r'], " ");
+            eprintln!("hyprnux-hyprland-settings: window-modes {command}: {line}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Standard input, bounded ([`window_modes::read_input`]).
+fn read_stdin() -> Result<String, String> {
+    window_modes::read_input(std::io::stdin().lock())
 }
 
 fn print_json(value: &impl serde::Serialize) -> ExitCode {

@@ -223,6 +223,8 @@ end
 
 T.HOME = "/home/u"
 T.CONFIG = T.HOME .. "/.config/hypr"
+-- The state folder of the virtual account (XDG_STATE_HOME unset): where a data file for api.state_data goes.
+T.STATE = T.HOME .. "/.local/state"
 
 -- A hyprsim over the real package tree (read-only) with a virtual home. `opts.files` adds
 -- virtual files; the entry is ~/.config/hypr/hyprland.lua requiring this package's hyprland.lua

@@ -632,7 +632,8 @@ end
 
 -- hyprnux/window-modes.lua (the desktop modes, lib/modes.lua): the rules, the layout and the events
 -- are set up in layer 1 by defaults/rules/modes.lua (a rule must come before the other default
--- rules to lose to them); this only validates the file and reports each problem once.
+-- rules to lose to them); this only validates the person's file and reports each problem once (the theme
+-- level under it is validated and reported by lib/modes.lua, which reads it).
 function M.window_modes(d, api)
     local _, problems = require(api.base .. "/lib/modes").parse(d)
     return problems

@@ -24,8 +24,8 @@ those facts.
 | `hyprland/defaults/binds/catalog.lua` | GENERATED from `shortcuts.d/hyprnux-configs.json` by `tools/gen-catalog.lua` — edit the JSON |
 | `hyprland/scripts/brightness.sh` | the brightness keys: brightnessctl on the backlight under a built-in panel's connector (eDP/LVDS/DSI), not the first one listed |
 | `hyprland/lib/desk_announce.lua`, `hyprland/defaults/announce.lua` | the custom events the shell's wallpaper parallax reads: the axis of the desks and the active window's column (see Events for the shell) |
-| `hyprland/lib/modes.lua`, `hyprland/defaults/rules/modes.lua` | the desktop modes (see Window modes): `modes.lua` validates `hyprnux/window-modes.lua`, makes the layout options and rules, conforms windows; `rules/modes.lua` runs it first of the default rules |
-| `settings-provider/src/window_modes.rs`, `settings-provider/packaging/window-modes-provider`, `settings.d/hyprnux-configs/desktop/window-modes.json` | the Window modes page: its external provider (format `hyprnux-window-modes`, command `window-modes-provider`), the sh wrapper whose sha256 the page holds, the page; the `window-modes reload` command (same file) run by `systemd/hyprnux-window-modes.{path,service}` after each save |
+| `hyprland/lib/modes.lua`, `hyprland/defaults/rules/modes.lua` | the desktop modes (see Window modes): `modes.lua` validates `hyprnux/window-modes.lua`, reads the theme level under it (`M.settings`), makes the layout options and rules, conforms windows; `rules/modes.lua` runs it first of the default rules |
+| `settings-provider/src/window_modes.rs`, `settings-provider/packaging/window-modes-provider`, `settings.d/hyprnux-configs/desktop/window-modes.json` | the Window modes page: its external provider (format `hyprnux-window-modes`, command `window-modes-provider`), the sh wrapper whose sha256 the page holds, the page; the `window-modes reload` command (same file) run by `systemd/hyprnux-window-modes.{path,service}` after each save, and the four commands of the theme level (`theme-set`, `effective`, `person-clear`, `person-restore`) |
 | `hyprland/types/hyprnux.meta.lua`, `hyprland/.luarc.json` | LuaLS stub of the `hyprnux` API |
 | `systemd/` | systemd user units → `/usr/lib/systemd/user/`: `hyprnux-session.target` and what it starts (see Session) |
 | `libalpm/` | the reload guard (see Reload guard): `hooks/*.hook` → `/usr/share/libalpm/hooks/`, their script `hyprnux-hyprland-reload-guard` → `/usr/lib/hyprnux/` |
@@ -59,7 +59,7 @@ those facts.
    and the cheatsheet match binds by them, so renaming one is a migration. The goldens freeze them.
 8. **No references to the config this package replaced** (its name or its paths), no ticket ids,
    short file headers (what the file is, what overrides it). The reason for a choice goes in a comment next to it.
-9. **Data files (`hyprnux/settings.lua`, `colors.lua`, `desktop.lua`, `locale.lua`, `special-workspaces.lua`, `input.lua`, `gestures.lua`, `window-modes.lua`) are literals only.** They
+9. **Data files (`hyprnux/settings.lua`, `colors.lua`, `desktop.lua`, `locale.lua`, `special-workspaces.lua`, `input.lua`, `gestures.lua`, `window-modes.lua`, and the theme level `$XDG_STATE_HOME/hyprnux/theme/window-modes.lua`, read through `api.state_data`) are literals only.** They
    load with an empty environment, which bounds what they can reach, not how long they run
    (Hyprland removes `debug.sethook`): a writer that lets a value end a string literal could
    emit a loop and spend the whole config watchdog. Their writers emit only escaped literals.
@@ -111,6 +111,20 @@ file are in its header and in `lib/modes.lua`'s `parse`, which the Rust test pin
 `mode`, `scrolling_peek` (0 to 120 px, see the peek below), `workspaces` (id 1 to 99 as text → mode),
 `floating_apps` (window classes that always float).
 Without the file nothing changes: no rule, no event, the plain focus binds, goldens as before.
+
+A theme level sits one level under that file for two of its keys, `mode` and `scrolling_peek`:
+`$XDG_STATE_HOME/hyprnux/theme/window-modes.lua` (`~/.local/state/...` when the variable is unset or
+empty), a marker line then `return { mode = "scrolling", scrolling_peek = 32 }`, each key optional, written
+by `window-modes theme-set` for the active desktop theme. Per key the order is the user's file, then the theme level,
+then the base's own value (`"tiling"`, `M.PEEK_DEFAULT`); a key the user's file carries masks the theme
+even with a bad value. `modes.settings(api)` is the one function every reader asks (the instance, the
+`vertical` axis, the copy of the general mode). A bad theme value is one report under the theme file's
+short name and the key is ignored; a key this base does not know is only counted in the step's detail;
+a file that is not a table or does not load gives nothing and one problem. `workspaces` and `floating_apps`
+stay the user's file's alone. `window-modes effective` reports the value, its origin and each level;
+`person-clear` and `person-restore` take the user's two keys out and put them back (only the ones still
+missing); the copy of the general mode (`reload`, `sync-store`) follows the mode in force, so a theme
+level alone is enough to act. The path unit watches both files.
 
 - Rules: `defaults/rules/modes.lua` runs first of the default rules, so a class policy (file dialogs),
   the `tiled` class and the user's rules beat a mode (rules apply in order, last wins). Names

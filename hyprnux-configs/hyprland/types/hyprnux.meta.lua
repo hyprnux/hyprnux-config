@@ -6,7 +6,7 @@ global hyprnux
 
 ---@class Hyprnux.Step
 ---@field phase string          phase name from hyprland.lua ("defaults", "packages", ...)
----@field kind "pkg"|"dir"|"data"|"gen"|"cfg"|"plugin"
+---@field kind "pkg"|"dir"|"data"|"gen"|"cfg"|"plugin"|"state"
 ---@field id string             the module, directory or file (a plugin's path)
 ---@field status "ok"|"failed"|"absent"|"empty"|"warn"|"replaced"|"paused"|"kept"
 ---@field detail? string
@@ -64,6 +64,27 @@ function API.load_plugin(spec) end
 ---@return table|nil value
 ---@return string|nil err
 function API.data(p, fresh) end
+
+--- Reads $XDG_STATE_HOME/<p>.lua (~/.local/state/<p>.lua) as data, the way `data` reads its own: the same
+--- cache per load, the same meaning of `fresh`. What a Hyprnux program generates for the account and nobody edits.
+---@param p string e.g. "hyprnux/theme/window-modes"
+---@param fresh? boolean
+---@return table|nil value
+---@return string|nil err
+function API.state_data(p, fresh) end
+
+--- The path `state_data(p)` reads.
+---@param p string
+---@return string
+function API.state_file(p) end
+
+--- Records one step of report_text (what the loader does for each file of a phase).
+---@param phase string
+---@param kind string
+---@param id string
+---@param status string
+---@param detail? string
+function API.note(phase, kind, id, status, detail) end
 
 --- A path as reports show it: relative to the base, or with ~ for the home directory.
 ---@param path string

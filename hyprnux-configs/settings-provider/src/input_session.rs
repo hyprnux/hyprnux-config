@@ -124,6 +124,11 @@ pub struct InputSession {
     /// In a Hyprland session (see the module doc).
     pub in_session: bool,
     pub machine: Machine,
+    /// The state folder (`$XDG_STATE_HOME`, else `~/.local/state`) the
+    /// window modes' theme level is under; `None` when the session is
+    /// refused or no home folder is known. A test build has none (the host's
+    /// own state folder is never read): a test sets it.
+    pub state_home: Option<PathBuf>,
 }
 
 impl InputSession {
@@ -141,6 +146,10 @@ impl InputSession {
             paths,
             shortcuts_dirs,
         } = session;
+        #[cfg(not(test))]
+        let state_home = paths.as_ref().and_then(|_| crate::xdg::state_home());
+        #[cfg(test)]
+        let state_home = None;
         let (in_session, machine) = match &compositor {
             Compositor::Real => (crate::hyprctl::hyprland_running(), Machine::system()),
             #[cfg(any(test, debug_assertions))]
@@ -159,6 +168,7 @@ impl InputSession {
             shortcuts_dirs,
             in_session,
             machine,
+            state_home,
         }
     }
 

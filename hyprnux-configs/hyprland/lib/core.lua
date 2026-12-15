@@ -150,6 +150,10 @@ function M.new(base)
     local xdg = os.getenv("XDG_CONFIG_HOME")
     if not xdg or xdg:sub(1, 1) ~= "/" then xdg = home .. "/.config" end
     local config = xdg .. "/hypr"
+    -- The state folder (what a Hyprnux program generates for this account and nobody edits), found the
+    -- way the config folder is: an unset, empty or relative XDG_STATE_HOME gives ~/.local/state.
+    local state = os.getenv("XDG_STATE_HOME")
+    if not state or state:sub(1, 1) ~= "/" then state = home .. "/.local/state" end
 
     -- User files do require("custom.x"): resolve it under ~/.config/hypr even when Hyprland
     -- opened /etc/xdg/hypr/hyprland.lua (package.path starts at the opened file's directory).
@@ -214,10 +218,10 @@ function M.new(base)
         code(phase, kind, file)
     end
 
-    -- `fresh` (a call while Hyprland runs) reads the file again, replaces the cached value and
-    -- leaves a read error to the caller instead of reporting it.
-    function api.data(p, fresh)
-        local file = config .. "/" .. p .. ".lua"
+    -- One data file, read once per load and kept (by its full path). `fresh` (a call while Hyprland
+    -- runs) reads the file again, replaces the cached value and leaves a read error to the caller
+    -- instead of reporting it.
+    local function cached_data(file, fresh)
         local c = cache[file]
         if not c or fresh then
             c = {}
@@ -229,7 +233,21 @@ function M.new(base)
         end
         return c.value, c.err
     end
+
+    -- A data file of the config folder, ~/.config/hypr/<p>.lua.
+    function api.data(p, fresh)
+        return cached_data(config .. "/" .. p .. ".lua", fresh)
+    end
+
+    -- A data file of the state folder, $XDG_STATE_HOME/<p>.lua (~/.local/state/<p>.lua): read as api.data
+    -- reads its own, with the same cache and the same meaning of `fresh`. `state_file(p)` is its path, for
+    -- a report under its short name.
+    function api.state_data(p, fresh)
+        return cached_data(state .. "/" .. p .. ".lua", fresh)
+    end
+    function api.state_file(p) return state .. "/" .. p .. ".lua" end
     api.short = short
+    api.note = note
 
     local function dir_files(phase, d)
         local ok, res = pcall(require, d .. "/*.lua")
