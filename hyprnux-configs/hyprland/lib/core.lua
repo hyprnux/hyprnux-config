@@ -302,14 +302,23 @@ function M.new(base)
                 api.report(short(file), "no consumer for this file")
                 return note(phase, "data", file, "failed", "no consumer")
             end
-            local ok, problems = pcall(consume, value, api)
+            local ok, problems, unknown = pcall(consume, value, api)
             if not ok then
                 api.report(short(file), problems)
                 return note(phase, "data", file, "failed", one_line(problems))
             end
             for _, problem in ipairs(problems or {}) do api.report(short(file), problem) end
-            if problems and #problems > 0 then return note(phase, "data", file, "warn", #problems .. " problem(s)") end
-            note(phase, "data", file, "ok")
+            -- Keys a newer writer added that this base does not know: ignored, and only noted in the
+            -- step's detail (hyprnux.report_text), never reported, so no error banner.
+            local extra
+            if type(unknown) == "table" and #unknown > 0 then
+                extra = #unknown .. " key(s) this base does not know, ignored: " .. table.concat(unknown, ", ")
+            end
+            if problems and #problems > 0 then
+                local detail = #problems .. " problem(s)"
+                return note(phase, "data", file, "warn", extra and (detail .. "; " .. extra) or detail)
+            end
+            note(phase, "data", file, "ok", extra)
         end,
         dir = dir_with_replacements,
     }

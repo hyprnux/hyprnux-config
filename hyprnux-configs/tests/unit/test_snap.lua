@@ -214,6 +214,30 @@ return function(T)
         T.eq(r.sim.runtime_errors(), {})
     end)
 
+    T.test("snap: the zones at the edges of the gaps desktop sync may write (0 and 64)", function()
+        -- A fresh floating window each time: an arrow pressed from a zone is another case (zones.next).
+        local function with_gaps(gaps)
+            local r = rig({ width = 1920, height = 1080, scale = 1, reserved = {} })
+            local get = r.sim.G.hl.get_config
+            r.sim.G.hl.get_config = function(key)
+                if key == "general:gaps_out" or key == "general:gaps_in" then return gaps end
+                return get(key)
+            end
+            r.win.floating = true
+            return r
+        end
+        -- 1920 - 2 * 64 = 1792 wide, 128 between the zones: 832 each; 1080 - 128 = 952 high
+        local r = with_gaps(64)
+        T.eq(r.press("Left"), placed({ 64, 64, 832, 952 }, false), "gaps 64, the left half")
+        T.eq(r.sim.runtime_errors(), {})
+        r = with_gaps(64)
+        T.eq(r.press("Right"), placed({ 64 + 832 + 128, 64, 832, 952 }, false), "gaps 64, the right half")
+        T.eq(r.sim.runtime_errors(), {})
+        r = with_gaps(0)
+        T.eq(r.press("Left"), placed({ 0, 0, 960, 1080 }, false), "gaps 0")
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
     T.test("snap: gaps that cannot be read fall back to the defaults of the config", function()
         local r = rig({ width = 1920, height = 1080, scale = 1, reserved = {} })
         r.win.floating = true

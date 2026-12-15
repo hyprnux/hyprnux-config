@@ -49,8 +49,12 @@ ones before it: for options the last write wins, binds and rules add up.
    policy.
 4. **Settings** (`~/.config/hypr/hyprnux/`): the files Hyprnux apps write
    (Settings, and the shell for the appearance): displays, shortcuts, apps,
-   language, special workspaces (and `colors.lua`, read when present). Don't
-   edit them: they are rewritten.
+   language, special workspaces (and `colors.lua`, an optional override read
+   when present). Don't edit them: they are rewritten. The shell's desktop
+   sync writes `desktop.lua` (loaded by the shell itself, in layer 2 today):
+   fonts, rounding, the window frame (border size, border colors with the
+   active one derived from the accent, gaps, shadow, blur), cursor, Bounce
+   and Reduce motion.
 5. **You** (`~/.config/hypr/custom.lua`): loaded last, so it always wins. New
    accounts get a commented starter file.
 

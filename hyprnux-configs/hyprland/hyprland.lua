@@ -33,7 +33,8 @@ hyprnux.run({
     --    page's display.lua among them. hl.monitor merges per output: display.lua fills in
     --    fields on top of an output defaults/monitors.lua already touched, and a later layer's
     --    own hl.monitor call for the same output still wins on the fields it sets.
-    --    hyprnux/desktop and hyprnux/glass join `data` once the shell stops loading them itself.
+    --    hyprnux/desktop and hyprnux/glass join `data` once the shell stops loading them itself;
+    --    hyprnux/desktop must then come BEFORE hyprnux/colors, so that colors.lua keeps winning.
     --    hyprnux/mouse-buttons (the Mouse page's extra buttons and the horizontal scroll of its
     --    wheel) is code like keybinds: bare mouse keys bound to catalog shortcuts, after the
     --    shortcuts' own binds.

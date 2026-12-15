@@ -34,8 +34,9 @@ local function unknown_keys(t, known, problems)
     end
 end
 
--- hyprnux/colors.lua (the shell's appearance sync): border and background colors. Any other key
--- is reported and ignored.
+-- hyprnux/colors.lua: border and background colors, a layer 4 override nobody writes by default
+-- (the desktop sync writes the border colors, the active one derived from the accent, in
+-- hyprnux/desktop.lua); custom.lua runs after it. Any other key is reported and ignored.
 local COLORS_KEYS = { active_border = true, inactive_border = true, background = true }
 
 function M.colors(c)
@@ -98,36 +99,68 @@ function M.spring_pop(level)
     return { type = "spring", mass = s.mass, stiffness = s.stiffness, dampening = s.dampening }
 end
 
--- hyprnux/desktop.lua (desktop sync): the desktop fonts and window rounding, the Bounce level, the
--- Reduce motion setting, GTK3 title bars, and the cursor (checked here, applied by
--- defaults/session.lua). It owns exactly these four keys, `motion.bounce`, `motion.reduce`,
--- `appmenu.gtk3_titlebars` and `cursor`; anything else is reported and ignored.
+-- hyprnux/desktop.lua (desktop sync): the desktop fonts and window rounding, the window frame
+-- (border size and colors, gaps, shadow, blur), the Bounce level, the Reduce motion setting, GTK3
+-- title bars, and the cursor (checked here, applied by defaults/session.lua). It owns exactly the
+-- keys of DESKTOP_KEYS below plus `cursor`. A known key with a bad value is a problem (the key is
+-- ignored, never its neighbors). A key this base does not know is ignored WITHOUT a problem and
+-- returned in a second list: a newer desktop sync may write keys an older base has not learned
+-- yet, and that must not raise Hyprland's error banner. The frame keys are all optional:
+-- general.border_size, gaps_in and gaps_out, general.col.active_border and inactive_border (a
+-- color string, no gradient), decoration.shadow.enabled, range and color, decoration.blur.size
+-- and passes.
 -- `motion.reduce = true` turns Hyprland's animations off, as the shell makes its own instant;
 -- false or absent leaves them to defaults/animations.lua. `appmenu.gtk3_titlebars` is the
 -- hyprnux-appmenu plugin's option (false while Appearance hides the window controls), set only
--- once the plugin is loaded: Hyprland parses again after loading it. decoration.rounding's own base default
--- lives in defaults/decoration.lua (layer 1); this data file overrides it from layer 4 -- the
--- same layer-override model as display.lua over defaults/monitors.lua, not a second owner.
-local DESKTOP_KEYS = {
-    ["group.groupbar.font_family"] = "string",
-    ["group.groupbar.font_size"] = "font_size",
-    ["misc.font_family"] = "string",
-    ["decoration.rounding"] = "rounding",
-    ["motion.bounce"] = "bounce",
-    ["motion.reduce"] = "reduce",
-    ["appmenu.gtk3_titlebars"] = "gtk3_titlebars",
-}
-local DESKTOP_SECTIONS = { group = true, ["group.groupbar"] = true, misc = true, decoration = true, motion = true,
-    appmenu = true }
+-- once the plugin is loaded: Hyprland parses again after loading it. The base defaults of the
+-- window keys stay in layer 1 (defaults/general.lua, defaults/decoration.lua and, for the border
+-- colors, defaults/colors.lua); this data file overrides them. The shell loads it itself, in
+-- layer 2 today (the phase table does not list it yet), so hyprnux/colors.lua (a layer 4 override
+-- nobody writes by default) and custom.lua still win over it.
 -- A rounding Hyprland would reject (corrupt data, a sign flip) is refused here with our own message
 -- rather than handed to it: decoration:rounding is an Int 0..100 in Hyprland 0.57 (ConfigValues.cpp),
 -- and no real window corner is anywhere near that many logical pixels.
 local ROUNDING_MAX = 100
 -- The same for the group bar's font size: group:groupbar:font_size is an Int 2..64 in Hyprland 0.57.1.
 local FONT_SIZE_MIN, FONT_SIZE_MAX = 2, 64
+-- What each key of desktop.lua takes. `int = { min, max }` is a bounded integer, `bool` a boolean,
+-- `color` the exact form the desktop sync writes (see RGBA8: no gradient, no other notation),
+-- `what` the end of the problem message; the other kinds have their own branch in M.desktop. The
+-- bounds of the font size and the rounding are Hyprland's own (see above). The window frame's
+-- bounds, read in Hyprland 0.57.2 (ConfigValues.cpp):
+-- general:border_size is an Int 0..20; ours is 0..10, a narrower Hyprnux product choice.
+-- general:gaps_in and general:gaps_out are a CssGap with no minimum or maximum; ours is one integer
+-- from 0 to 64 (not the four-side form), a Hyprnux product choice.
+-- decoration:shadow:enabled is a Bool; decoration:shadow:range is an Int 0..100, ours as well.
+-- decoration:blur:size is an Int 0..100 and decoration:blur:passes an Int 0..10; ours are 1..20 and
+-- 1..6, narrower Hyprnux product choices.
+-- general:col.active_border, general:col.inactive_border and decoration:shadow:color are a Gradient;
+-- we take only a plain color of the exact form rgba(RRGGBBAA), a Hyprnux product choice.
+local RGBA8 = "^rgba%(%x%x%x%x%x%x%x%x%)$"
+local DESKTOP_KEYS = {
+    ["group.groupbar.font_family"] = "string",
+    ["group.groupbar.font_size"] = { int = { FONT_SIZE_MIN, FONT_SIZE_MAX }, what = "a size in pixels" },
+    ["misc.font_family"] = "string",
+    ["decoration.rounding"] = { int = { 0, ROUNDING_MAX }, what = "a corner radius in pixels" },
+    ["general.border_size"] = { int = { 0, 10 }, what = "a border width from 0 to 10 pixels" },
+    ["general.gaps_in"] = { int = { 0, 64 }, what = "a gap from 0 to 64 pixels" },
+    ["general.gaps_out"] = { int = { 0, 64 }, what = "a gap from 0 to 64 pixels" },
+    ["general.col.active_border"] = { color = true },
+    ["general.col.inactive_border"] = { color = true },
+    ["decoration.shadow.enabled"] = { bool = true },
+    ["decoration.shadow.range"] = { int = { 0, 100 }, what = "a shadow range from 0 to 100 pixels" },
+    ["decoration.shadow.color"] = { color = true },
+    ["decoration.blur.size"] = { int = { 1, 20 }, what = "a blur size from 1 to 20 pixels" },
+    ["decoration.blur.passes"] = { int = { 1, 6 }, what = "a number of blur passes from 1 to 6" },
+    ["motion.bounce"] = "bounce",
+    ["motion.reduce"] = "reduce",
+    ["appmenu.gtk3_titlebars"] = "gtk3_titlebars",
+}
+local DESKTOP_SECTIONS = { group = true, ["group.groupbar"] = true, misc = true, decoration = true, motion = true,
+    appmenu = true, general = true, ["general.col"] = true, ["decoration.shadow"] = true, ["decoration.blur"] = true }
 
 function M.desktop(d)
-    local problems, cfg, bounce = {}, {}, nil
+    local problems, unknown, cfg, bounce = {}, {}, {}, nil
     local function set(key, value)
         local t = cfg
         local parts = {}
@@ -145,16 +178,22 @@ function M.desktop(d)
                 for _, p in ipairs(select(2, M.desktop_cursor(v))) do problems[#problems + 1] = p end
             elseif DESKTOP_SECTIONS[key] then
                 if type(v) == "table" then walk(v, key .. ".") else problems[#problems + 1] = key .. ": expected a table" end
+            elseif type(DESKTOP_KEYS[key]) == "table" then
+                local spec = DESKTOP_KEYS[key]
+                if spec.int then
+                    local n = type(v) == "number" and math.tointeger(v)
+                    if n and n >= spec.int[1] and n <= spec.int[2] then set(key, n)
+                    else problems[#problems + 1] = key .. ": expected " .. spec.what end
+                elseif spec.bool then
+                    if type(v) == "boolean" then set(key, v) else problems[#problems + 1] = key .. ": expected true or false" end
+                elseif spec.color then
+                    if type(v) == "string" and v:match(RGBA8) then set(key, v)
+                    else problems[#problems + 1] = key .. ": expected a color" end
+                else
+                    error("consumers: unknown kind for " .. key)
+                end
             elseif DESKTOP_KEYS[key] == "string" then
                 if type(v) == "string" and v ~= "" then set(key, v) else problems[#problems + 1] = key .. ": expected a font name" end
-            elseif DESKTOP_KEYS[key] == "font_size" then
-                local n = type(v) == "number" and math.tointeger(v)
-                if n and n >= FONT_SIZE_MIN and n <= FONT_SIZE_MAX then set(key, n)
-                else problems[#problems + 1] = key .. ": expected a size in pixels" end
-            elseif DESKTOP_KEYS[key] == "rounding" then
-                local n = type(v) == "number" and math.tointeger(v)
-                if n and n >= 0 and n <= ROUNDING_MAX then set(key, n)
-                else problems[#problems + 1] = key .. ": expected a corner radius in pixels" end
             elseif DESKTOP_KEYS[key] == "bounce" then
                 if type(v) == "string" and M.BOUNCE[v] then bounce = v
                 else problems[#problems + 1] = key .. ": expected none, subtle or strong" end
@@ -165,14 +204,14 @@ function M.desktop(d)
                 if type(v) ~= "boolean" then problems[#problems + 1] = key .. ": expected true or false"
                 elseif hl.plugin and hl.plugin.hyprnux_appmenu then set("plugin.hyprnux_appmenu.gtk3_titlebars", v) end
             else
-                problems[#problems + 1] = "unknown key '" .. key .. "' ignored"
+                unknown[#unknown + 1] = key
             end
         end
     end
     walk(d, "")
     if next(cfg) then hl.config(cfg) end
     if bounce then hl.curve("springPop", M.spring_pop(bounce)) end
-    return problems
+    return problems, unknown
 end
 
 -- hyprnux/locale.lua (Settings › Language and region): the account's language and formats, as the

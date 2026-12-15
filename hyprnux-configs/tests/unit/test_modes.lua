@@ -353,6 +353,21 @@ return function(T)
         T.eq(sim.runtime_errors(), {})
     end)
 
+    T.test("modes: the margins at the edges of the window frame keys desktop sync may write (border 10, gaps 0 and 64)", function()
+        local function margins(frame)
+            local sim = T.sim({ files = { [FILE] = 'return { mode = "scrolling", scrolling_peek = 40 }',
+                [T.CONFIG .. "/custom.lua"] = "hl.config({ general = { " .. frame .. " } })" } })
+            T.ok(sim.load())
+            T.eq(sim.errors(), {})
+            T.eq(sim.runtime_errors(), {})
+            return struts(sim)[2]
+        end
+        -- peek 40, gaps_in 64 and border 10 on each side: 114; the top and the bottom are gaps_out
+        T.eq(margins("gaps_out = 64, gaps_in = 64, border_size = 10"), { top = 64, right = 114, bottom = 64, left = 114 })
+        T.eq(margins("gaps_out = 0, gaps_in = 0, border_size = 10"), { top = 0, right = 50, bottom = 0, left = 50 })
+        T.eq(margins("gaps_out = 64, gaps_in = 0, border_size = 0"), { top = 64, right = 40, bottom = 64, left = 40 })
+    end)
+
     -- The peek gives way while the active window of a desk fills it (maximized or in fake fullscreen). A desk is a
     -- workspace { id, name, last_window }; a window is the table Hyprland's events carry: `fullscreen` is the
     -- compositor's state (0 none, 1 maximized, 2 fullscreen), `fullscreen_client` the client's own. window() makes

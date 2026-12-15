@@ -1,7 +1,9 @@
 global <const> *
 -- Hyprnux default general options: gaps, borders, resize and snap behavior. Border and background
--- colors are colors.lua's alone (so an accent change has one writer); Settings and custom.lua
--- override the rest.
+-- colors are defaults/colors.lua's at this layer; the desktop sync overrides the border colors,
+-- gaps_in, gaps_out and border_size in hyprnux/desktop.lua, and hyprnux/colors.lua is an optional
+-- override of the colors. Settings and custom.lua override the rest. general.snap.window_gap and
+-- monitor_gap stay as set here: they do not follow gaps_in and gaps_out.
 
 hl.config({
     general = {

@@ -26,6 +26,17 @@ return function(T)
     end)
 
     ------------------------------------------------------------------ the rectangles
+    T.test("zones.rect: the left and right halves with gaps of 64 and of 0", function()
+        local area = Z.area({ x = 0, y = 0, w = 2400, h = 1500, reserved = { left = 44 } })
+        -- gaps_out 64 on every side, gaps_in 64 on each side of a window = 128 between two zones.
+        local wide = { left = 64, top = 64, right = 64, bottom = 64, inner_x = 128, inner_y = 128 }
+        T.eq(Z.rect("left", area, wide), box(108, 64, 1050, 1372))
+        T.eq(Z.rect("right", area, wide), box(1286, 64, 1050, 1372))
+        local none = { left = 0, top = 0, right = 0, bottom = 0, inner_x = 0, inner_y = 0 }
+        T.eq(Z.rect("left", area, none), box(44, 0, 1178, 1500))
+        T.eq(Z.rect("right", area, none), box(1222, 0, 1178, 1500))
+    end)
+
     T.test("zones.rect: every zone, with the gaps of the default config", function()
         -- gaps_out 5 on every side, gaps_in 4 on each side of a window = 8 between two zones.
         local area = Z.area({ x = 0, y = 0, w = 2400, h = 1500, reserved = { left = 44 } })

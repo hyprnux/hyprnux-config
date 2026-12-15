@@ -1,8 +1,10 @@
 global <const> *
--- Hyprnux default border and background colors: the only file that sets general.col.* and
+-- Hyprnux default border and background colors: the layer 1 defaults of general.col.* and
 -- misc.background_color. An accent-derived fallback, from hyprnux-ui's shipped default accent
--- token (appearance.accentColor = #4D8FEB). hyprnux/colors.lua (written by the shell's appearance
--- sync, layer 4) overrides it, and custom.lua can override that.
+-- token (appearance.accentColor = #4D8FEB). The accent comes through hyprnux/desktop.lua: the
+-- desktop sync writes the border colors there (the active one derived from the accent) and it
+-- overrides these. hyprnux/colors.lua is an optional layer 4 override nobody writes by default,
+-- and custom.lua can override all of it.
 
 hl.config({
     general = {
