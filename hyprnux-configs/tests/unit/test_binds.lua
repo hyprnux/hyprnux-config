@@ -310,9 +310,9 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
         if gen.has_icons() then
             T.has(problems({ a({ icon = "no-such-icon" }) }), "x: unknown icon 'no-such-icon'")
         else
-            -- Only the refusal of a name needs the shell's icon map; the rest of this case holds without it.
-            io.stderr:write("skipped: packages/hyprnux-shell/assets/icons/phosphor.json is not in this repository\n")
-            T.skip("the shell's icon map is not in this repository")
+            -- Only the refusal of a name needs the shell's icon map (the copy this package ships); the rest of this case holds without it.
+            io.stderr:write("skipped: tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json is not in this package\n")
+            T.skip("the shell's icon map copy is not in this package")
         end
         T.has(problems({}, { fam({ icon = 3 }) }), "f: unknown icon '3'")
         T.has(problems({ a({ defaults = { "SUPER + Q" } }), a({ id = "y", defaults = { "super + q" } }) }),
