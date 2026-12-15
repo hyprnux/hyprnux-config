@@ -1914,6 +1914,10 @@ fn input_sync_says_what_it_could_not_do() {
     assert_eq!(synced["inSession"], false);
     assert_eq!(synced["devices"]["known"], false);
     assert_eq!(synced["devices"]["present"]["touchpad"], true);
+    // Nothing is known of the mice either: every row would show.
+    for unknown in ["button279", "horizontalWheel", "extraButtons"] {
+        assert_eq!(synced["devices"]["present"][unknown], true, "{unknown}");
+    }
 }
 
 /// `input state`: `custom.<id>` names the person's own file that sets the
@@ -1965,6 +1969,18 @@ fn the_person_s_own_files_are_named() {
     assert_eq!(devices["known"], true);
     assert_eq!(devices["present"]["touchpad"], true);
     assert_eq!(devices["present"]["tablet"], false);
+    // No mouse of the study's machine is on a bus and declares a button.
+    for absent in [
+        "button275",
+        "button276",
+        "button277",
+        "button278",
+        "button279",
+        "horizontalWheel",
+        "extraButtons",
+    ] {
+        assert_eq!(devices["present"][absent], false, "{absent}");
+    }
     let pad = devices["list"]
         .as_array()
         .unwrap()
@@ -1983,6 +1999,9 @@ fn the_person_s_own_files_are_named() {
         "takeBack.pointer.focus",
         keys::TAKE_BACK_PROBLEM,
         "present.clickpad",
+        "present.button275",
+        "present.horizontalWheel",
+        "present.extraButtons",
         "speedFactor.mouse",
         keys::BASE_DPI,
         keys::GRAPH_RESOLUTION,
@@ -1999,6 +2018,7 @@ fn the_person_s_own_files_are_named() {
         "custom.",
         "present.mouse",
         "present.externalMouse",
+        "present.button280",
         "speedFactor.pen",
         "measure",
         "measure.width",
@@ -2006,6 +2026,46 @@ fn the_person_s_own_files_are_named() {
         "",
     ] {
         assert_eq!(check_key(bad), Err(KEY_RULE), "{bad}");
+    }
+}
+
+/// `input state` says, in `devices.present`, which extra buttons and
+/// whether the horizontal wheel a plugged-in mouse declares: the union of
+/// the mice, none of the others (the study's machine has no such mouse).
+#[test]
+fn input_state_says_what_the_mice_declare() {
+    let dir = test_dir("pointing-state-mouse-buttons");
+    let session = input_session(dir.path(), true);
+    let roots = devices::Roots::under(&dir.path().join("devices"));
+    // Buttons 276 and 277 and a horizontal wheel, on USB.
+    devices::tests::plug(
+        &roots,
+        "event31",
+        "13:95",
+        "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\nE:ID_BUS=usb\n",
+        "B: KEY=330000 0 0 0 0\nB: REL=40",
+    );
+    // A virtual pointer declaring button 279 counts for nothing.
+    devices::tests::plug(
+        &roots,
+        "event32",
+        "13:96",
+        "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\nE:ID_BUS=\n",
+        "B: KEY=800000 0 0 0 0",
+    );
+    let state = run_input(&session, &["state"]);
+    let present = &state["devices"]["present"];
+    for (key, want) in [
+        ("button275", false),
+        ("button276", true),
+        ("button277", true),
+        ("button278", false),
+        ("button279", false),
+        ("horizontalWheel", true),
+        ("extraButtons", true),
+        ("touchpad", true),
+    ] {
+        assert_eq!(present[key], want, "{key}");
     }
 }
 
@@ -2598,7 +2658,13 @@ fn the_pages_bind_every_setting_with_its_default_and_its_notice() {
             let Some(key) = control["key"].as_str() else {
                 continue;
             };
-            if control.get("source").is_some() || control["type"] == json!("accel_curve") {
+            // The mouse buttons' rows are `buttons`' (checked below), not
+            // settings of the table.
+            let buttons_row = key.starts_with(&format!("{STORE_PREFIX}.{}.", buttons::STORE_KEY));
+            if control.get("source").is_some()
+                || control["type"] == json!("accel_curve")
+                || buttons_row
+            {
                 continue;
             }
             let Some((setting, below)) = settings::setting_of_key(key) else {
@@ -2766,4 +2832,184 @@ fn the_touchpad_page_links_to_the_gestures_page() {
     assert_eq!(notice["type"], json!("info"));
     assert_eq!(notice["condition"].get("ne"), Some(&Value::Null));
     assert_eq!(notice["condition"]["key"], json!("custom"));
+}
+
+/// The Mouse page's "Mouse buttons" section has the seven rows of
+/// `buttons`, in its order, each a searchable pick list of the shortcuts
+/// (the gestures' `shortcuts` options) whose first choice is `normal`,
+/// pinned and the default. The section shows while a plugged-in mouse
+/// declares one of them, and each row while a mouse declares its own
+/// button (the two wheel rows, the horizontal wheel).
+#[test]
+fn the_mouse_page_has_the_seven_button_rows() {
+    let mouse = pointing_page("mouse");
+    let rows: Vec<&Value> = controls(&mouse)
+        .into_iter()
+        .filter(|control| {
+            control["key"]
+                .as_str()
+                .is_some_and(|key| key.starts_with("input.mouse_buttons."))
+        })
+        .collect();
+    let keys: Vec<String> = buttons::BUTTONS
+        .iter()
+        .map(|(row, _)| format!("{STORE_PREFIX}.{}.{row}", buttons::STORE_KEY))
+        .collect();
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["key"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>(),
+        keys
+    );
+    let section = mouse["sections"]
+        .as_array()
+        .expect("the Mouse page's sections")
+        .iter()
+        .find(|section| section["title"] == json!("$configs.mouseButtons.title"))
+        .expect("the Mouse buttons section");
+    assert_eq!(
+        section["condition"],
+        json!({ "source": "pointing", "key": "present.extraButtons", "eq": true })
+    );
+    let present = [
+        "button275",
+        "button276",
+        "button277",
+        "button278",
+        "button279",
+    ]
+    .into_iter()
+    .chain(["horizontalWheel", "horizontalWheel"]);
+    for (row, present) in rows.iter().zip(present) {
+        assert_eq!(
+            row["condition"],
+            json!({ "source": "pointing", "key": format!("present.{present}"), "eq": true }),
+            "{row}"
+        );
+    }
+    for row in rows {
+        assert_eq!(row["type"], json!("dropdown"), "{row}");
+        assert_eq!(row["default"], json!("normal"), "{row}");
+        assert_eq!(
+            row["optionsFrom"],
+            json!({ "source": "gestures", "key": "shortcuts" }),
+            "{row}"
+        );
+        assert_eq!(row["search"], json!(true), "{row}");
+        assert_eq!(
+            row["options"],
+            json!([{
+                "value": "normal",
+                "label": "$configs.mouseButtons.normal",
+                "pinned": true,
+            }]),
+            "{row}"
+        );
+    }
+}
+
+/// A catalog `t` (`close`) in a folder of its own, for the sync tests of
+/// the mouse buttons: its path.
+fn button_catalogs(dir: &Path) -> std::path::PathBuf {
+    let folder = dir.join("shortcuts.d");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("t.json"),
+        r#"{"source": "t", "actions": [
+            {"id": "close", "label": "Close", "description": "Window: Close",
+             "dispatch": {"fn": "window.close"}}
+        ]}"#,
+    )
+    .unwrap();
+    folder
+}
+
+/// `input sync` writes `mouse-buttons.lua` from the store's
+/// `input.mouse_buttons` object and reloads once when it changed; the same
+/// store again writes and reloads nothing, a row set back to `normal`
+/// writes the file without the line and reloads again, and a sync that
+/// reloads for `input.lua` anyway (`--whole`) doesn't reload twice.
+#[test]
+fn input_sync_binds_the_mouse_buttons_and_reloads_once() {
+    let dir = test_dir("pointing-command-buttons");
+    let mut session = input_session(dir.path(), true);
+    session.shortcuts_dirs = vec![button_catalogs(dir.path())];
+    let file = buttons::path(dir.path());
+    let bound = r#"bind("mouse:275", hl.dsp.window.close(), { description = "Window: Close" })"#;
+
+    save_store(
+        dir.path(),
+        json!({ "mouse_buttons": { "button275": "t/close" } }),
+    );
+    let synced = run_input(&session, &["sync"]);
+    assert_eq!(synced["outcome"]["buttons"], "written");
+    assert_eq!(synced["outcome"]["lua"], "unchanged");
+    assert_eq!(synced["outcome"]["problem"], Value::Null);
+    assert!(std::fs::read_to_string(&file).unwrap().contains(bound));
+    assert_eq!(reloads(&session), 1);
+
+    let synced = run_input(&session, &["sync"]);
+    assert_eq!(synced["outcome"]["buttons"], "unchanged");
+    assert_eq!(reloads(&session), 1);
+
+    save_store(
+        dir.path(),
+        json!({ "mouse_buttons": { "button275": "normal" } }),
+    );
+    let synced = run_input(&session, &["sync"]);
+    assert_eq!(synced["outcome"]["buttons"], "written");
+    assert!(!std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("mouse:275"));
+    assert_eq!(reloads(&session), 2);
+
+    save_store(
+        dir.path(),
+        json!({ "mouse": { "speed": 0.25 }, "mouse_buttons": { "button275": "t/close" } }),
+    );
+    let synced = run_input(&session, &["sync", "--whole"]);
+    assert_eq!(synced["outcome"]["lua"], "written");
+    assert_eq!(synced["outcome"]["buttons"], "written");
+    assert_eq!(
+        synced["outcome"]["session"],
+        json!({ "kind": "reloaded", "error": null })
+    );
+    assert!(std::fs::read_to_string(&file).unwrap().contains(bound));
+    assert_eq!(reloads(&session), 3, "one reload for both files");
+}
+
+/// Without the base nothing is written (the choice is saved, nothing
+/// reads the file), and the page's problem says so; a file that isn't
+/// ours is never replaced.
+#[test]
+fn input_sync_leaves_the_mouse_buttons_file_alone_when_it_cannot_write() {
+    let dir = test_dir("pointing-command-buttons-problems");
+    let mut session = input_session(dir.path(), false);
+    session.shortcuts_dirs = vec![button_catalogs(dir.path())];
+    let file = buttons::path(dir.path());
+    save_store(
+        dir.path(),
+        json!({ "mouse_buttons": { "button275": "t/close" } }),
+    );
+
+    let synced = run_input(&session, &["sync"]);
+    assert_eq!(synced["outcome"]["problem"], "noBase");
+    assert_eq!(synced["outcome"]["buttons"], Value::Null);
+    assert!(!file.exists());
+    assert_eq!(reloads(&session), 0);
+
+    let other = test_dir("pointing-command-buttons-foreign");
+    let mut session = input_session(other.path(), true);
+    session.shortcuts_dirs = vec![button_catalogs(other.path())];
+    let file = buttons::path(other.path());
+    save_store(
+        other.path(),
+        json!({ "mouse_buttons": { "button275": "t/close" } }),
+    );
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "-- mine\n").unwrap();
+    let synced = run_input(&session, &["sync"]);
+    assert_eq!(synced["outcome"]["problem"], "foreignFile");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "-- mine\n");
+    assert_eq!(reloads(&session), 0);
 }

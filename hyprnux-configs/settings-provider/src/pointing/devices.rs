@@ -75,6 +75,31 @@ pub enum Integration {
     External,
 }
 
+/// What a node's capability lists in the kernel's input list declare: the
+/// extra mouse buttons and the horizontal scroll of a wheel.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Declared {
+    /// `BTN_SIDE` (275) to `BTN_TASK` (279), in that order: the buttons
+    /// Settings offers a shortcut on (`B: KEY=`).
+    pub buttons: [bool; EXTRA_BUTTONS],
+    /// `REL_HWHEEL`: a wheel that tilts or scrolls sideways (`B: REL=`).
+    pub horizontal_wheel: bool,
+}
+
+impl Declared {
+    /// What either of the two declares.
+    fn union(self, other: Self) -> Self {
+        let mut buttons = self.buttons;
+        for (button, other) in buttons.iter_mut().zip(other.buttons) {
+            *button |= other;
+        }
+        Self {
+            buttons,
+            horizontal_wheel: self.horizontal_wheel || other.horizontal_wheel,
+        }
+    }
+}
+
 /// One input node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Device {
@@ -105,6 +130,8 @@ pub struct Device {
     pub base_dpi: Option<u32>,
     /// It has keys too (`ID_INPUT_KEY`).
     pub keys: bool,
+    /// The extra buttons and the horizontal wheel the kernel says it has.
+    pub declared: Declared,
     /// How many Hyprland devices carry its name, itself included: one per
     /// node of the kernel's list, two for a node that is a keyboard and a
     /// pointer.
@@ -207,6 +234,19 @@ impl Devices {
             .any(|device| device.is_external_mouse() || device.kind == Kind::PointingStick)
     }
 
+    /// What the real mice plugged in declare, all of them together: the
+    /// nodes udev calls a mouse (not a touchpad, a touchscreen, a tablet
+    /// nor a pointing stick) that sit on a bus. A virtual pointer has no
+    /// bus: it may declare every button without any being there.
+    pub fn declared_by_mice(&self) -> Declared {
+        self.list
+            .iter()
+            .filter(|device| device.kind == Kind::Mouse && device.bus.is_some())
+            .fold(Declared::default(), |all, device| {
+                all.union(device.declared)
+            })
+    }
+
     /// The touchpad whose Hyprland name is `hypr_name`.
     pub fn touchpad(&self, hypr_name: &str) -> Option<&Device> {
         self.touchpads()
@@ -259,13 +299,58 @@ pub fn hypr_name(name: &str) -> Option<String> {
     (!mapped.chars().any(char::is_control)).then_some(mapped)
 }
 
-/// One block of the kernel's list: its name, its event node and its
-/// properties bitmask.
+/// How many extra buttons Settings offers: the kernel's codes 275 to 279
+/// (`BTN_SIDE`, `BTN_EXTRA`, then three whose names mislead).
+pub const EXTRA_BUTTONS: usize = 5;
+
+/// The first of them, `BTN_SIDE`.
+const FIRST_EXTRA_BUTTON: usize = 275;
+
+/// `REL_HWHEEL`'s bit in the relative axes (`B: REL=`).
+const REL_HWHEEL: usize = 6;
+
+/// The bits of a word of the kernel's masks: they are printed as the
+/// machine's `unsigned long`, which is 64 bits wide on the targets this
+/// ships for.
+const WORD_BITS: usize = u64::BITS as usize;
+
+/// One block of the kernel's list: its name, its event node, its
+/// properties bitmask and its key and relative-axis masks.
 #[derive(Debug, Default)]
 struct Entry {
     name: Option<String>,
     event: Option<String>,
     props: u64,
+    keys: Vec<u64>,
+    rel: Vec<u64>,
+}
+
+impl Entry {
+    fn declared(&self) -> Declared {
+        Declared {
+            buttons: std::array::from_fn(|n| mask_bit(&self.keys, FIRST_EXTRA_BUTTON + n)),
+            horizontal_wheel: mask_bit(&self.rel, REL_HWHEEL),
+        }
+    }
+}
+
+/// A mask as the kernel prints it (`B: KEY=1f0000 0 0 0 0`): hexadecimal
+/// words separated by spaces, the highest first, and the last one the bits
+/// 0 to 63. A mask with a word that isn't hexadecimal (or is wider than a
+/// word) declares nothing.
+fn mask(text: &str) -> Vec<u64> {
+    text.split_whitespace()
+        .map(|word| u64::from_str_radix(word, 16).ok())
+        .collect::<Option<Vec<u64>>>()
+        .unwrap_or_default()
+}
+
+/// Whether `bit` is set in `mask`: a bit above the mask's words is not.
+fn mask_bit(mask: &[u64], bit: usize) -> bool {
+    mask.len()
+        .checked_sub(1 + bit / WORD_BITS)
+        .and_then(|at| mask.get(at))
+        .is_some_and(|word| (word >> (bit % WORD_BITS)) & 1 == 1)
 }
 
 fn entries(text: &str) -> Vec<Entry> {
@@ -296,6 +381,10 @@ fn entries(text: &str) -> Vec<Entry> {
                 .map(str::to_string);
         } else if let Some(rest) = line.strip_prefix("B: PROP=") {
             entry.props = u64::from_str_radix(rest.trim(), 16).unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("B: KEY=") {
+            entry.keys = mask(rest);
+        } else if let Some(rest) = line.strip_prefix("B: REL=") {
+            entry.rel = mask(rest);
         }
     }
     out
@@ -408,6 +497,7 @@ pub fn scan(roots: &Roots) -> Devices {
             dpi: get("MOUSE_DPI").and_then(mouse_dpi),
             base_dpi: get("MOUSE_DPI").and_then(base_dpi),
             keys,
+            declared: entry.declared(),
             // Counted below, once every node is read.
             same_name: if keys && points { 2 } else { 1 },
         });
@@ -692,6 +782,7 @@ pub(crate) mod tests {
                     dpi: None,
                     base_dpi: None,
                     keys: false,
+                    declared: Declared::default(),
                     same_name: 1,
                 },
                 Device {
@@ -707,6 +798,7 @@ pub(crate) mod tests {
                     dpi: None,
                     base_dpi: None,
                     keys: false,
+                    declared: Declared::default(),
                     same_name: 1,
                 },
             ],
@@ -727,5 +819,167 @@ pub(crate) mod tests {
         let devices = scan(&roots);
         assert!(devices.touchpad("apple-inc.-magic-trackpad").is_none());
         assert_eq!(devices.list.len(), 7);
+    }
+
+    /// Adds a node to `roots`' lists: `number` its device number, `udev`
+    /// what udev says of it, `caps` the `B:` lines the kernel lists.
+    pub(crate) fn plug(roots: &Roots, event: &str, number: &str, udev: &str, caps: &str) {
+        let mut proc = std::fs::read_to_string(&roots.proc_devices).unwrap_or_default();
+        proc.push_str(&format!(
+            "I: Bus=0003 Vendor=1 Product=2 Version=1\nN: Name=\"Node {event}\"\nH: Handlers=mouse0 {event} \nB: PROP=0\n{caps}\n\n"
+        ));
+        std::fs::create_dir_all(roots.proc_devices.parent().unwrap()).unwrap();
+        std::fs::write(&roots.proc_devices, proc).unwrap();
+        let sys = roots.sys_class_input.join(event);
+        std::fs::create_dir_all(&sys).unwrap();
+        std::fs::write(sys.join("dev"), format!("{number}\n")).unwrap();
+        std::fs::create_dir_all(&roots.udev_data).unwrap();
+        std::fs::write(roots.udev_data.join(format!("c{number}")), udev).unwrap();
+    }
+
+    const USB_MOUSE: &str = "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\nE:ID_BUS=usb\n";
+    const VIRTUAL_MOUSE: &str = "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\nE:ID_BUS=\n";
+
+    /// What the kernel prints for a mask is read from its last word up;
+    /// a bit past the words, an empty mask and a word that isn't
+    /// hexadecimal (or is too wide) set nothing, and nothing panics.
+    #[test]
+    fn a_kernel_mask_is_read_word_by_word() {
+        let keys = mask("1f0000 0 0 0 0");
+        assert_eq!(keys, [0x1f0000, 0, 0, 0, 0]);
+        let set: Vec<usize> = (0..400).filter(|&bit| mask_bit(&keys, bit)).collect();
+        assert_eq!(set, [272, 273, 274, 275, 276]);
+        assert!(mask_bit(&mask("1943"), REL_HWHEEL));
+        assert!(!mask_bit(&mask("3"), REL_HWHEEL));
+        assert!(mask_bit(&mask("1 0"), 64), "the first word's lowest bit");
+        for nothing in ["", "   ", "zz", "1f0000 0 x 0", "1ffffffffffffffff 0"] {
+            assert_eq!(mask(nothing), Vec::<u64>::new(), "{nothing:?}");
+            assert!(!mask_bit(&mask(nothing), 0), "{nothing:?}");
+        }
+        assert!(!mask_bit(&[], 275));
+        assert!(!mask_bit(&[u64::MAX], 64));
+    }
+
+    /// A mouse with five buttons and a wheel that tilts declares the
+    /// buttons 275 and 276 and the horizontal wheel; a three-button mouse
+    /// with an ordinary wheel declares none.
+    #[test]
+    fn a_mouse_declares_its_extra_buttons_and_wheel() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = Roots::under(dir.path());
+        plug(
+            &roots,
+            "event1",
+            "13:65",
+            USB_MOUSE,
+            "B: EV=17\nB: KEY=1f0000 0 0 0 0\nB: REL=1943",
+        );
+        let devices = scan(&roots);
+        let five_buttons = Declared {
+            buttons: [true, true, false, false, false],
+            horizontal_wheel: true,
+        };
+        assert_eq!(devices.list[0].declared, five_buttons);
+        assert_eq!(devices.declared_by_mice(), five_buttons);
+
+        let dir = tempfile::tempdir().unwrap();
+        let roots = Roots::under(dir.path());
+        plug(
+            &roots,
+            "event1",
+            "13:65",
+            USB_MOUSE,
+            "B: EV=17\nB: KEY=70000 0 0 0 0\nB: REL=3",
+        );
+        let devices = scan(&roots);
+        assert_eq!(devices.list[0].declared, Declared::default());
+        assert_eq!(devices.declared_by_mice(), Declared::default());
+
+        // A node that lists neither mask declares nothing.
+        let dir = tempfile::tempdir().unwrap();
+        let roots = Roots::under(dir.path());
+        plug(&roots, "event1", "13:65", USB_MOUSE, "B: EV=17");
+        assert_eq!(scan(&roots).declared_by_mice(), Declared::default());
+    }
+
+    /// A virtual pointer has no bus: it may declare every button, none is
+    /// there. A touchpad, a touchscreen and a tablet aren't mice either.
+    #[test]
+    fn what_is_no_real_mouse_declares_nothing_that_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = Roots::under(dir.path());
+        let caps = "B: EV=17\nB: KEY=ff0000 0 0 0 0\nB: REL=1943";
+        plug(&roots, "event1", "13:65", VIRTUAL_MOUSE, caps);
+        plug(
+            &roots,
+            "event2",
+            "13:66",
+            "E:ID_INPUT=1\nE:ID_INPUT_TOUCHPAD=1\nE:ID_BUS=i2c\n",
+            caps,
+        );
+        plug(
+            &roots,
+            "event3",
+            "13:67",
+            "E:ID_INPUT=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:ID_BUS=usb\n",
+            caps,
+        );
+        plug(
+            &roots,
+            "event4",
+            "13:68",
+            "E:ID_INPUT=1\nE:ID_INPUT_TABLET=1\nE:ID_BUS=usb\n",
+            caps,
+        );
+        plug(
+            &roots,
+            "event5",
+            "13:69",
+            "E:ID_INPUT=1\nE:ID_INPUT_KEYBOARD=1\nE:ID_BUS=usb\n",
+            caps,
+        );
+        let devices = scan(&roots);
+        assert_eq!(devices.list.len(), 5);
+        assert!(devices.list[0]
+            .declared
+            .buttons
+            .iter()
+            .all(|&button| button));
+        assert_eq!(devices.declared_by_mice(), Declared::default());
+    }
+
+    /// Several mice: what any of them declares, together.
+    #[test]
+    fn the_mice_declare_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = Roots::under(dir.path());
+        // 276 and 277; no horizontal wheel.
+        plug(
+            &roots,
+            "event1",
+            "13:65",
+            USB_MOUSE,
+            "B: KEY=330000 0 0 0 0\nB: REL=3",
+        );
+        // 274 (not offered), 275 and 279; a horizontal wheel.
+        plug(
+            &roots,
+            "event2",
+            "13:66",
+            "E:ID_INPUT=1\nE:ID_INPUT_MOUSE=1\nE:ID_BUS=bluetooth\n",
+            "B: KEY=8c0000 0 0 0 0\nB: REL=40",
+        );
+        let declared = scan(&roots).declared_by_mice();
+        assert_eq!(declared.buttons, [true, true, true, false, true]);
+        assert!(declared.horizontal_wheel);
+    }
+
+    /// No mouse, no list read or no file: nothing is declared.
+    #[test]
+    fn no_mouse_declares_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let roots = fixture(dir.path());
+        assert_eq!(scan(&roots).declared_by_mice(), Declared::default());
+        assert_eq!(Devices::default().declared_by_mice(), Declared::default());
     }
 }

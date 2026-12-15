@@ -15,12 +15,15 @@
 //! - [`curve`]: the acceleration choices, their curves and the base's
 //!   formula for what Hyprland receives (`crate::curve`).
 //! - [`devices`]: the devices plugged in, from udev.
+//! - [`buttons`]: the shortcuts the mouse's extra buttons and the horizontal
+//!   scroll of its wheel run, in `mouse-buttons.lua`.
 //! - [`custom`]: what the person's own config sets, read as the base reads
 //!   it, and the one line a setting can be taken back from.
 //! - [`command`]: the `input` commands that run it, over the
 //!   session's commands ([`crate::hypr_session::SessionCommands`],
 //!   implemented by [`crate::compositor::Compositor`]).
 
+pub mod buttons;
 pub mod command;
 pub mod custom;
 pub mod devices;
@@ -86,12 +89,24 @@ pub mod keys {
     /// `present.<what>`: whether such a device is plugged in (`true` while
     /// the devices aren't known yet).
     pub const PRESENT_PREFIX: &str = "present.";
-    pub const PRESENT: [&str; 5] = [
+    /// The closed list of `<what>` words. The first five are kinds of
+    /// device; `button275` to `button279` are the extra buttons a mouse
+    /// plugged in says it has, by the kernel's code, and `horizontalWheel`
+    /// the sideways scroll of its wheel. `extraButtons` is true when any
+    /// of those six is.
+    pub const PRESENT: [&str; 12] = [
         "touchpad",
         "clickpad",
         "touchscreen",
         "tablet",
         "otherPointer",
+        "button275",
+        "button276",
+        "button277",
+        "button278",
+        "button279",
+        "horizontalWheel",
+        "extraButtons",
     ];
     /// The dpi a mouse plugged in says it has (libinput's reading), `null`
     /// for none.
@@ -132,7 +147,8 @@ pub mod keys {
 pub const KEY_RULE: &str = "the pointing source's keys are \"problem\", \"problems\", \"notes\", \
      \"custom.<id>\" and \"takeBack.<id>\" (<id> a setting of its table a person's config can set; \
      custom.touchpadDevice, custom.mouseDevice, custom.gestures), \"takeBack.problem\", \
-     \"present.<touchpad|clickpad|touchscreen|tablet|otherPointer>\", \"mouse.dpi\", \"mouse.baseDpi\", \
+     \"present.<touchpad|clickpad|touchscreen|tablet|otherPointer|button275|button276|button277|\
+     button278|button279|horizontalWheel|extraButtons>\", \"mouse.dpi\", \"mouse.baseDpi\", \
      \"speedFactor.<mouse|touchpad>\", \"touchpad.graphResolution\", \"touchpad.askFirst\", \
      \"measure.<active|pad|factor|problem|unmeasured|result>\" and the list \"touchpads\"";
 

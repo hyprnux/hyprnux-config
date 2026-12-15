@@ -881,6 +881,177 @@
       ]
     },
     {
+      "title": "$configs.mouseButtons.title",
+      "condition": {
+        "source": "pointing",
+        "key": "present.extraButtons",
+        "eq": true
+      },
+      "controls": [
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.button275",
+          "label": "$configs.mouseButtons.button4",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.button275",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.button276",
+          "label": "$configs.mouseButtons.button5",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.button276",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.button277",
+          "label": "$configs.mouseButtons.button6",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.button277",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.button278",
+          "label": "$configs.mouseButtons.button7",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.button278",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.button279",
+          "label": "$configs.mouseButtons.button8",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.button279",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.wheel_left",
+          "label": "$configs.mouseButtons.wheelLeft",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.horizontalWheel",
+            "eq": true
+          }
+        },
+        {
+          "type": "dropdown",
+          "key": "input.mouse_buttons.wheel_right",
+          "label": "$configs.mouseButtons.wheelRight",
+          "default": "normal",
+          "optionsFrom": {
+            "source": "gestures",
+            "key": "shortcuts"
+          },
+          "search": true,
+          "options": [
+            {
+              "value": "normal",
+              "label": "$configs.mouseButtons.normal",
+              "pinned": true
+            }
+          ],
+          "condition": {
+            "source": "pointing",
+            "key": "present.horizontalWheel",
+            "eq": true
+          }
+        }
+      ]
+    },
+    {
       "title": "$settings.pointing.section.more",
       "controls": [
         {

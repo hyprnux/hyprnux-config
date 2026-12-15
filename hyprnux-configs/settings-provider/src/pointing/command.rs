@@ -14,7 +14,9 @@
 //!   file that doesn't read back) hands it nothing and reloads a changed
 //!   file instead. `--retry-reload`: the last reload failed. `--forced`:
 //!   a setting handed over even unchanged (a slider let go after its
-//!   preview).
+//!   preview). The same sync writes `mouse-buttons.lua` from the store's
+//!   `input.mouse_buttons` object ([`super::buttons`]) and reloads once
+//!   when it changed.
 //! - `input preview <key> <value>`: a number setting's store key
 //!   (`input.mouse.speed`) handed to the session's `live()` at `value`,
 //!   nothing written ([`PreviewAnswer`]).
@@ -221,7 +223,10 @@ pub struct WireDevices {
     pub known: bool,
     pub list: Vec<WireDevice>,
     /// `touchpad`, `clickpad`, `touchscreen`, `tablet`, `otherPointer`:
-    /// such a device is plugged in (all `true` while the list isn't known).
+    /// such a device is plugged in; `button275` to `button279` and
+    /// `horizontalWheel`: a mouse plugged in declares that button (the
+    /// kernel's code) or the wheel's sideways scroll; `extraButtons`: one
+    /// of those six is (all `true` while the list isn't known).
     pub present: BTreeMap<&'static str, bool>,
     /// The dpi a mouse plugged in says it has, as libinput reads it.
     pub mouse_dpi: Option<u32>,
@@ -297,6 +302,10 @@ pub struct Outcome {
     /// `input.lua`: `written`, `unchanged`, `noBase` (no file, none
     /// created without the base); `null` on a problem.
     pub lua: Option<&'static str>,
+    /// `mouse-buttons.lua` ([`super::buttons`]): `written`, `unchanged`,
+    /// `noBase` (no file, none created without the base); `null` on a
+    /// problem. Its problems join `problem`, which keeps the first.
+    pub buttons: Option<&'static str>,
     /// The page's `problem` (`noBase`, `foreignFile`, `writeFailed`,
     /// `noHome`, `reloadFailed`, `refused`, `unexpected`).
     pub problem: Option<&'static str>,
@@ -335,6 +344,7 @@ impl Outcome {
             error: None,
             compared: Some(compared),
             lua: report.lua.ok().map(outcome_word),
+            buttons: None,
             problem: report.problem().map(super::Problem::code),
             problems: report.refused(),
             notes: report.notes().to_vec(),
@@ -345,6 +355,29 @@ impl Outcome {
                 },
                 Session::Unexpected(_) => WireSession::Unexpected,
             }),
+        }
+    }
+}
+
+impl Outcome {
+    /// Adds what `mouse-buttons.lua` did. A changed file is a reload,
+    /// unless the apply of `input.lua` that came after it did one already
+    /// (Hyprland binds at load time); a reload that fails or a problem of
+    /// the file is the page's `problem` when the apply found none.
+    fn add_buttons(&mut self, seams: &Seams, written: Result<WriteOutcome, super::Problem>) {
+        let mut problem = None;
+        match written {
+            Ok(outcome) => {
+                self.buttons = Some(outcome_word(outcome));
+                let reloaded = matches!(self.session, Some(WireSession::Reloaded { .. }));
+                if outcome == WriteOutcome::Written && !reloaded && super::reload(seams).is_err() {
+                    problem = Some(super::Problem::ReloadFailed);
+                }
+            }
+            Err(error) => problem = Some(error),
+        }
+        if self.problem.is_none() {
+            self.problem = problem.map(super::Problem::code);
         }
     }
 }
@@ -414,6 +447,9 @@ pub fn wire_custom(custom: &CustomFiles, devices: &Devices) -> WireCustom {
 
 fn wire_devices(devices: &Devices) -> WireDevices {
     let present = |has: bool| !devices.known || has;
+    let declared = devices.declared_by_mice();
+    let [button275, button276, button277, button278, button279] = declared.buttons;
+    let wheel = declared.horizontal_wheel;
     WireDevices {
         known: devices.known,
         list: devices.list.iter().map(WireDevice::of).collect(),
@@ -423,6 +459,16 @@ fn wire_devices(devices: &Devices) -> WireDevices {
             ("touchscreen", present(devices.has_touchscreen())),
             ("tablet", present(devices.has_tablet())),
             ("otherPointer", present(devices.has_other_pointer())),
+            ("button275", present(button275)),
+            ("button276", present(button276)),
+            ("button277", present(button277)),
+            ("button278", present(button278)),
+            ("button279", present(button279)),
+            ("horizontalWheel", present(wheel)),
+            (
+                "extraButtons",
+                present(declared.buttons.contains(&true) || wheel),
+            ),
         ]
         .into(),
         mouse_dpi: devices.mouse_dpi(),
@@ -467,8 +513,20 @@ fn sync(session: &InputSession, whole: bool, retry_reload: bool, forced: &[&'sta
                 forced,
             };
             let seams = session.pointing_seams(session.base());
+            // First, so that a reload of the apply below binds them too. The
+            // catalogs are read only when a row is set: nothing needs them
+            // to write the file without a line.
+            let chosen = &store[super::STORE_PREFIX][super::buttons::STORE_KEY];
+            let catalogs = if chosen.as_object().is_some_and(|rows| !rows.is_empty()) {
+                crate::catalog::discover(&session.shortcuts_dirs)
+            } else {
+                Default::default()
+            };
+            let buttons = super::buttons::apply(&seams, chosen, &catalogs);
             let report = super::apply(&seams, &input, &asked);
-            Outcome::of(&report, if before.is_some() { "file" } else { "whole" })
+            let mut outcome = Outcome::of(&report, if before.is_some() { "file" } else { "whole" });
+            outcome.add_buttons(&seams, buttons);
+            outcome
         }
     };
     State {

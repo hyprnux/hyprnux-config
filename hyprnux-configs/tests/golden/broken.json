@@ -426,6 +426,7 @@
     "settings data absent /home/u/.config/hypr/hyprnux/window-modes.lua",
     "settings gen absent /home/u/.config/hypr/hyprnux/display.lua",
     "settings gen absent /home/u/.config/hypr/hyprnux/keybinds.lua",
+    "settings gen absent /home/u/.config/hypr/hyprnux/mouse-buttons.lua",
     "policies pkg ok <base>/defaults/rules/policies",
     "policies pkg ok <base>/defaults/binds/tour",
     "you cfg failed /home/u/.config/hypr/custom.lua"

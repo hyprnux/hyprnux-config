@@ -34,8 +34,11 @@ hyprnux.run({
     --    fields on top of an output defaults/monitors.lua already touched, and a later layer's
     --    own hl.monitor call for the same output still wins on the fields it sets.
     --    hyprnux/desktop and hyprnux/glass join `data` once the shell stops loading them itself.
+    --    hyprnux/mouse-buttons (the Mouse page's extra buttons and the horizontal scroll of its
+    --    wheel) is code like keybinds: bare mouse keys bound to catalog shortcuts, after the
+    --    shortcuts' own binds.
     { "settings", data = { "hyprnux/colors", "hyprnux/settings", "hyprnux/locale", "hyprnux/input", "hyprnux/special-workspaces", "hyprnux/window-modes" },
-                  gen = { "hyprnux/display", "hyprnux/keybinds" } },
+                  gen = { "hyprnux/display", "hyprnux/keybinds", "hyprnux/mouse-buttons" } },
     -- End of layer 4: what each window class gets, after every tagger above; then the welcome
     --    tour's submap, which repeats the combos every layer above left bound.
     { "policies", pkg = { "defaults/rules/policies", "defaults/binds/tour" } },

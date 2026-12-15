@@ -78,6 +78,17 @@
         "workspaceSend": "Envoyer sur un bureau"
       }
     },
+    "mouseButtons": {
+      "title": "Boutons de la souris",
+      "button4": "Bouton 4 (Précédent)",
+      "button5": "Bouton 5 (Suivant)",
+      "button6": "Bouton 6",
+      "button7": "Bouton 7",
+      "button8": "Bouton 8",
+      "wheelLeft": "Défilement horizontal de la molette, vers la gauche",
+      "wheelRight": "Défilement horizontal de la molette, vers la droite",
+      "normal": "Comportement normal"
+    },
     "windowModes": {
       "name": "Modes de fenêtres",
       "sections": {

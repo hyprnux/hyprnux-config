@@ -209,7 +209,7 @@ fn yours_lines(file: &KeybindsFile, catalogs: &Catalogs) -> Vec<String> {
 /// Lua for a catalog dispatcher expression. An `app` kind is the Hyprnux
 /// base's own `hyprnux.lib.apps.command(<role>)` (the default app for that
 /// role); [`bind_line`] is what guards it.
-fn dispatch_lua(dispatch: &Dispatch) -> String {
+pub(crate) fn dispatch_lua(dispatch: &Dispatch) -> String {
     match dispatch {
         Dispatch::Global(name) => format!("hl.dsp.global({})", lua_quote(name)),
         Dispatch::Fn { fn_name, args } => format!("hl.dsp.{fn_name}({})", dispatch_args(args)),
@@ -218,7 +218,7 @@ fn dispatch_lua(dispatch: &Dispatch) -> String {
 }
 
 /// Whether a dispatcher only exists with the Hyprnux base loaded.
-fn needs_base(dispatch: &Dispatch) -> bool {
+pub(crate) fn needs_base(dispatch: &Dispatch) -> bool {
     matches!(dispatch, Dispatch::App(_))
 }
 
@@ -226,7 +226,7 @@ fn needs_base(dispatch: &Dispatch) -> bool {
 /// (`hyprnux.lib.apps`) is wrapped in `if hyprnux then … end`: on a
 /// non-Hyprnux Lua config the global is nil and the file still loads, minus
 /// that one bind.
-fn bind_line(keys: &str, dispatcher: &str, needs_base: bool, opts: &str) -> String {
+pub(crate) fn bind_line(keys: &str, dispatcher: &str, needs_base: bool, opts: &str) -> String {
     let statement = format!("bind({}, {dispatcher}, {opts})", lua_quote(keys));
     if needs_base {
         format!("if hyprnux then {statement} end")
@@ -238,7 +238,7 @@ fn bind_line(keys: &str, dispatcher: &str, needs_base: bool, opts: &str) -> Stri
 /// The `{ description = …, flag1 = true, … }` opts table `bind()` takes —
 /// each catalog flag becomes its own `name = true` entry, after
 /// `description`, in the catalog's declared order (deterministic).
-fn opts_lua(description: &str, flags: &[String]) -> String {
+pub(crate) fn opts_lua(description: &str, flags: &[String]) -> String {
     let mut parts = vec![format!("description = {}", lua_quote(description))];
     parts.extend(flags.iter().map(|flag| format!("{flag} = true")));
     format!("{{ {} }}", parts.join(", "))
