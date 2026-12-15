@@ -2528,6 +2528,10 @@ mod tests {
         assert!(!skipped.failed(), "a store left alone is not a failure");
     }
 
+    /// One case of the copy test: the person's file (`None`: no file), the
+    /// theme level's text (`None`: no level) and the mode the base ends up with.
+    type CopyCase<'a> = (Option<Vec<u8>>, Option<&'a str>, &'a str);
+
     /// The copy says the mode `effective` reports, which is the one the base
     /// reads (`lib/modes.lua`), for every file there can be: the same answer
     /// from the three.
@@ -2537,7 +2541,7 @@ mod tests {
         let theme = theme_text_of(Some("scrolling"), Some(32));
         let with_theme = Some(theme.as_str());
         let floating = apply(None, &[set("mode", json!("floating"))]).unwrap();
-        let cases: Vec<(Option<Vec<u8>>, Option<&str>, &str)> = vec![
+        let cases: Vec<CopyCase<'_>> = vec![
             // No file, no field, a field that is no mode: the base's own.
             (None, None, "tiling"),
             (some(b"return {}"), None, "tiling"),
