@@ -1100,6 +1100,13 @@ return function(T)
         T.eq({ settings({ workspaces = { ["2"] = "floating" } }, nil) }, { "tiling", modes.PEEK_DEFAULT, true }, "the person's file alone, as ever")
         T.eq({ settings(nil, { mode = "tabbed", scrolling_peek = 500 }) }, { "tiling", modes.PEEK_DEFAULT, false }, "a theme level with no good key does not act")
         T.eq({ settings(nil, { frob = 1 }) }, { "tiling", modes.PEEK_DEFAULT, false })
+        -- a theme level acts only if it changes something the base would do without the person's file
+        T.eq({ settings(nil, { mode = "tiling" }) }, { "tiling", modes.PEEK_DEFAULT, false }, "it says what the base says")
+        T.eq({ settings(nil, { mode = "tiling", scrolling_peek = modes.PEEK_DEFAULT }) }, { "tiling", modes.PEEK_DEFAULT, false })
+        T.eq({ settings(nil, { mode = "tiling", scrolling_peek = 32 }) }, { "tiling", 32, false }, "a peek counts on a scrolling workspace only, and the person's file makes none")
+        T.eq({ settings(nil, { scrolling_peek = 32 }) }, { "tiling", 32, false })
+        T.eq({ settings(nil, { mode = "floating" }) }, { "floating", modes.PEEK_DEFAULT, true })
+        T.eq({ settings({}, { mode = "tiling" }) }, { "tiling", modes.PEEK_DEFAULT, true }, "the person's file is there")
         T.eq({ settings("nope", theme) }, { "scrolling", 32, true }, "a person's value that is not a table counts as no key")
         -- an api that has no state_data, or no data at all
         T.eq({ modes.settings({ data = function() return { mode = "floating" } end }) }, { { mode = "floating", workspaces = {}, apps = {}, peek = modes.PEEK_DEFAULT }, true,
@@ -1131,7 +1138,7 @@ return function(T)
         T.eq(sim.option("general.layout"), nil)
         T.eq(count(struts(sim)), 1)
         T.eq(struts(sim)[5], sides(32 + 5))
-        -- floating from the theme level floats every window, centred, like the person's file does
+        -- floating from the theme level floats every window, centered, like the person's file does
         sim = new(nil, { theme = 'return { mode = "floating" }' })
         T.eq(mode_rules(sim), { "hyprnux:mode:floating" })
         T.eq(sim.rule("window", "hyprnux:mode:floating").effects.float, true)
@@ -1231,6 +1238,95 @@ return function(T)
         sim = new('return { mode = "scrolling" }')
         T.eq(theme_step(sim), nil)
         T.eq(sim.option("general.layout"), "scrolling")
+    end)
+
+    -- The listeners install registers, counted per event: what other files of the base register for the same
+    -- events does not matter, only what the modes add to it.
+    local MODE_EVENTS = { "window.open", "window.move_to_workspace", "window.active", "config.reloaded", "window.fullscreen", "window.update_rules", "window.close" }
+    local function listeners(sim)
+        local out = {}
+        for _, event in ipairs(MODE_EVENTS) do out[event] = #(sim.events()[event] or {}) end
+        return out
+    end
+
+    T.test("modes: a theme level that changes nothing without the person's file adds no listener, no rule and no margin", function()
+        local idle = listeners(new(nil))
+        for _, text in ipairs({
+            'return { mode = "tiling" }',
+            'return { mode = "tiling", scrolling_peek = ' .. modes.PEEK_DEFAULT .. " }",
+            "return { scrolling_peek = " .. modes.PEEK_DEFAULT .. " }",
+            -- a peek of another value counts on a scrolling workspace only, and no person's file means none
+            "return { scrolling_peek = 32 }",
+            'return { mode = "tiling", scrolling_peek = 0 }',
+        }) do
+            local sim = new(nil, { theme = text })
+            T.eq(sim.errors(), {}, text)
+            T.eq(sim.runtime_errors(), {}, text)
+            T.eq(theme_step(sim).status, "ok", "the level is still read and noted: " .. text)
+            T.eq(listeners(sim), idle, "no listener added: " .. text)
+            T.eq(mode_rules(sim), {}, text)
+            T.eq(ws_rules(sim), {}, text)
+            T.eq(struts(sim), {}, text)
+            T.eq(sim.option("general.layout"), nil, text)
+            local n = #sim.dispatched()
+            sim.emit("window.open", { address = "0x1", floating = false, workspace = { id = 1 } })
+            T.eq(#sim.dispatched(), n, "no window is conformed: " .. text)
+        end
+        -- what does act still registers its listeners: a theme level that scrolls or floats, and any person's file
+        local window_open = idle["window.open"]
+        T.ok(listeners(new(nil, { theme = THEME_SCROLLING }))["window.open"] > window_open, "a theme level that scrolls")
+        T.ok(listeners(new(nil, { theme = 'return { mode = "floating" }' }))["window.open"] > window_open, "a theme level that floats")
+        T.ok(listeners(new("return {}", { theme = 'return { mode = "tiling" }' }))["window.open"] > window_open, "a person's file")
+    end)
+
+    T.test("modes: a bad value of the person's file still masks the theme level, with the value the base normalizes it to", function()
+        local function settings(person, theme)
+            return modes.settings({
+                data = function(name) if name == modes.FILE then return person end end,
+                state_data = function(name) if name == modes.THEME_FILE then return theme end end,
+            })
+        end
+        local cfg, acts = settings({ mode = "bogus", scrolling_peek = 130 }, { mode = "scrolling", scrolling_peek = 32 })
+        T.eq({ cfg.mode, cfg.peek, acts }, { "tiling", modes.PEEK_MAX, true }, "an unknown mode is tiling, a peek above the top is the top")
+        cfg = settings({ mode = 5, scrolling_peek = -3 }, { mode = "scrolling", scrolling_peek = 32 })
+        T.eq({ cfg.mode, cfg.peek }, { "tiling", 0 }, "a mode that is no text is tiling, a negative peek is 0")
+        cfg = settings({ scrolling_peek = "wide" }, { scrolling_peek = 32 })
+        T.eq(cfg.peek, modes.PEEK_DEFAULT, "a peek that is no number is the base's own")
+        -- whole config: the values are the base's, and each problem is reported once
+        local sim = new('return { mode = "bogus", scrolling_peek = 130, workspaces = { ["5"] = "scrolling" } }', { theme = THEME_SCROLLING })
+        T.eq(occurrences(sim.errors(), "mode: expected tiling, scrolling or floating; tiling used"), 1)
+        T.eq(occurrences(sim.errors(), "scrolling_peek: expected a whole number from 0 to " .. modes.PEEK_MAX .. "; " .. modes.PEEK_MAX .. " used"), 1)
+        T.eq(sim.option("general.layout"), nil, "tiling, not the theme level's Scrolling")
+        T.eq(count(struts(sim)), 1)
+        T.eq(struts(sim)[5], sides(modes.PEEK_MAX + 5), "the person's peek, bounded, not the theme level's")
+    end)
+
+    T.test("modes: a person's file that does not load counts as no file: the theme level applies in full, the error is reported", function()
+        for _, text in ipairs({ "return {", "return 5 +", 'return { mode = os.getenv("HOME") }' }) do
+            local sim = new(text, { theme = THEME_SCROLLING })
+            T.ok(#sim.errors() >= 1, text)
+            T.has(sim.errors(), "hyprnux/window-modes.lua")
+            T.eq(sim.runtime_errors(), {}, text)
+            T.eq(sim.option("general.layout"), "scrolling", text)
+            T.eq(struts(sim)[7], sides(32 + 5), text)
+            T.eq(sim.G.hyprnux.lib.modes.mode_for(3), "scrolling", text)
+        end
+        -- no theme level either: the base's own values, nothing acts
+        local sim = new("return {")
+        T.has(sim.errors(), "hyprnux/window-modes.lua")
+        T.eq(sim.option("general.layout"), nil)
+        T.eq(mode_rules(sim), {})
+        T.eq(struts(sim), {})
+    end)
+
+    T.test("modes: a key written twice is the last one, in the person's file and in the theme level, as in any Lua table", function()
+        local sim = new(nil, { theme = 'return { mode = "floating", mode = "scrolling", scrolling_peek = 10, scrolling_peek = 32 }' })
+        T.eq(sim.errors(), {})
+        T.eq(sim.option("general.layout"), "scrolling")
+        T.eq(struts(sim)[7], sides(32 + 5))
+        sim = new('return { mode = "tiling", mode = "scrolling" }', { theme = 'return { mode = "floating" }' })
+        T.eq(sim.errors(), {})
+        T.eq(sim.option("general.layout"), "scrolling", "the person's last mode, over the theme level's")
     end)
 
     T.test("modes: the axis of the desks follows a theme level that says scrolling, unless the person's mode says otherwise", function()

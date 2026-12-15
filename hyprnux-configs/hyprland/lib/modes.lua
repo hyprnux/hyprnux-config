@@ -13,7 +13,7 @@ global <const> *
 --       mode = "tiling",                          -- the general mode; missing or unknown: tiling
 --       workspaces = { ["2"] = "floating" },      -- per workspace id (1 to 99); missing or unknown: follow the general mode
 --       floating_apps = { "pavucontrol" },        -- classes that always float, in every mode
---       scrolling_peek = 44,                      -- px of the neighbouring windows seen on each side of a scrolling workspace (0 to 120)
+--       scrolling_peek = 44,                      -- px of the neighboring windows seen on each side of a scrolling workspace (0 to 120)
 --   }
 --
 -- The theme level, $XDG_STATE_HOME/hyprnux/theme/window-modes.lua (~/.local/state/... when that is unset),
@@ -24,8 +24,11 @@ global <const> *
 -- M.settings gives the result; every reader goes through it.
 --
 -- Without either file nothing here does anything: no rule, no event, no option, the plain focus binds. The
--- one thing that does not need them is the axis of the desks (M.vertical): the setting `desks_vertical` of
--- hyprnux/settings.lua alone makes the desks vertical (their animation and their keys).
+-- same holds for a theme level that changes nothing without the person's file, which is one that says tiling
+-- (its peek counts only on a scrolling workspace, and only the general mode makes one then): it registers
+-- nothing. A person's file that does not load counts as no file: the theme level applies in full, and the
+-- error is reported. The one thing that does not need them is the axis of the desks (M.vertical): the setting
+-- `desks_vertical` of hyprnux/settings.lua alone makes the desks vertical (their animation and their keys).
 -- An unknown value of the person's file is reported once (the consumer M.window_modes of lib/consumers.lua
 -- returns the problems of parse) and counts as "follow the general mode" (workspaces) or tiling (general).
 -- A bad value of the theme level is reported once too (M.new's config, under that file's name), and the
@@ -62,7 +65,7 @@ M.THEME_FILE = "hyprnux/theme/window-modes"
 M.WORKSPACE_MAX = 99
 M.APPS_MAX = 200
 M.APP_LEN_MAX = 120
--- The peek of the neighbouring windows on a scrolling workspace, in pixels: what applies when neither file says
+-- The peek of the neighboring windows on a scrolling workspace, in pixels: what applies when neither file says
 -- anything, and the highest value (the lowest is 0: no margin, Hyprland's own layout).
 M.PEEK_DEFAULT = 44
 M.PEEK_MAX = 120
@@ -287,9 +290,13 @@ end
 
 -- The settings in force, from the person's file and the theme level (header): the validated settings as
 -- parse gives them (the person's `mode` and `scrolling_peek`, else the theme level's good value, else the
--- base's own), whether anything acts (the person's file exists, or the theme level gives a good key), and what
--- was found in the theme level: { values, problems, unknown, present, err }. Never raises. An api without
--- `data` or `state_data` has no such file.
+-- base's own), whether anything acts, and what was found in the theme level: { values, problems, unknown,
+-- present, err }. Never raises. An api without `data` or `state_data` has no such file; a file that does not
+-- load (api.data gives no value and an error) is no file either, so the theme level then applies in full.
+-- Something acts when the person's file is there, or when the theme level alone makes the general mode something
+-- else than the base's own tiling: without a person's file there is no per-workspace mode, so a theme level that
+-- says tiling (with or without a peek, which only counts on a scrolling workspace) changes nothing, and nothing
+-- is registered for it.
 function M.settings(api)
     local person, theme_value, theme_err
     if type(api) == "table" then
@@ -302,7 +309,7 @@ function M.settings(api)
     if said.mode == nil and values.mode ~= nil then cfg.mode = values.mode end
     if said.scrolling_peek == nil and values.scrolling_peek ~= nil then cfg.peek = values.scrolling_peek end
     local info = { values = values, problems = problems, unknown = unknown, present = theme_value ~= nil, err = theme_err }
-    return cfg, person ~= nil or next(values) ~= nil, info
+    return cfg, person ~= nil or cfg.mode ~= "tiling", info
 end
 
 -- A field of a Hyprland object (userdata through a metatable): nil when unknown or expired.
@@ -391,7 +398,7 @@ function M.new(api)
 
     -- The settings of this run (M.settings): read once from the data files (cached by api.data and
     -- api.state_data in any layer). `loaded` is whether anything is there to act on: the person's file, or a
-    -- good key of the theme level. Only then does anything here act.
+    -- theme level that sets a general mode other than tiling (M.settings). Only then does anything here act.
     function self.config()
         if not cfg then
             local info

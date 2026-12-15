@@ -203,7 +203,7 @@ function Gestures.on_release(direction, fire) end
 ---@field sync_all fun() sync_desk for every desk with a peek (the reload, a window that moved desk)
 ---@field window_closed fun(win: table) the peek comes back on a desk whose active window closed
 ---@field scrolling_ids fun(): integer[] the ids (1 to 99) of the workspaces that lay out as scrolling
----@field config fun(): table, boolean validated hyprnux/window-modes.lua ({ mode, workspaces, apps, peek }) and whether the file exists
+---@field config fun(): table, boolean the settings in force ({ mode, workspaces, apps, peek }: the validated hyprnux/window-modes.lua, with the theme level under it for `mode` and `peek`) and whether anything acts on them (that file is there, or the theme level makes the general mode something else than tiling)
 ---@field mode_for fun(id: integer): string "tiling", "scrolling" or "floating" for a workspace id
 ---@field mode_of_window fun(win: table): string|nil
 ---@field conform fun(win: table, opened?: boolean) brings a window to the mode of its workspace
