@@ -90,17 +90,46 @@
 //! - `window-modes person-clear` ([`person_clear`]): takes the two keys out of
 //!   the person's file, through the same edit the provider's `apply` makes,
 //!   and answers the values they had (`{"mode":"tiling","scrolling_peek":null}`,
-//!   `null` for a key that was not there). Nothing is written when there is
-//!   nothing to take out or no file;
+//!   `null` for a key that was not there). That answer is the only copy of
+//!   the values: the file is written before the command exits. Nothing is
+//!   written when there is nothing to take out or no file;
 //! - `window-modes person-restore` ([`person_restore`]): reads that same
 //!   object and puts each key back only while the person's file does not carry
 //!   it (a value the person set since wins), creating the file in the
 //!   provider's layout when there is none. It answers
 //!   `{"restored":["mode"]}`, the keys written.
 //!
-//! `effective`, `person-clear` and `person-restore` never rewrite a person's
-//! file this module cannot read (the grammar above): that is an error. The
-//! theme level outside its closed form is an error for `effective`.
+//! # What a level holds never makes them fail
+//!
+//! `effective`, `person-clear` and `person-restore` read the two levels as the
+//! base does (`lib/modes.lua`, `parse` and `parse_theme`), and the base never
+//! refuses: prudence there means degrading. Only their own input (a bad JSON
+//! object for `person-restore`), an unknown config folder and a write that
+//! fails are errors. Otherwise:
+//!
+//! - a key of the person's file with a value the base does not take counts as
+//!   the base takes it ([`base_mode`], [`base_peek`]: an unknown mode is
+//!   `tiling`, a peek above 120 is 120, a value that is not a number is 44),
+//!   still masks the theme level, and is what `effective` reports, what
+//!   `person-clear` answers and what `person-restore` finds in place; a key
+//!   written twice is the last one, as in a Lua table;
+//! - a person's file this module cannot read (not UTF-8 text, too big, not a
+//!   `return` of literals in the grammar above) counts as no file, as it does
+//!   for the base when its loader refuses it: nothing to report, nothing to
+//!   take out, nothing to put back, and the file is left as it is. So does a
+//!   file whose two keys can be read but that cannot be written back whole (a
+//!   bad workspace or class, a field this module does not know) for
+//!   `person-clear` and `person-restore`, while `effective` still reports its
+//!   two keys;
+//! - a theme level this module cannot read counts as no level. In one it can
+//!   read, a key the base does not know, or one with a value it does not take
+//!   (a bad mode, a peek above 120), is ignored and the base's own value
+//!   applies; a key written twice is the last one.
+//!
+//! The base reads a file in full Lua, this module in the grammar above (what
+//! this crate writes): a file edited by hand outside it, with a negative or
+//! fractional peek or a long comment, loads in the base and counts as no file
+//! here.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -180,6 +209,25 @@ fn valid_app(text: &str) -> bool {
 /// A peek the base reads as it stands: a whole number from 0 to [`PEEK_MAX`].
 fn valid_peek(n: u64) -> Option<u32> {
     u32::try_from(n).ok().filter(|n| *n <= PEEK_MAX)
+}
+
+/// The general mode the base makes of the `mode` of the person's file
+/// (`lib/modes.lua`, `parse`): the mode it says, else [`DEFAULT_MODE`].
+fn base_mode(lit: &Lit) -> String {
+    match lit {
+        Lit::Str(text) if valid_mode(text) => text.clone(),
+        Lit::Str(_) | Lit::Int(_) | Lit::Table(_) => DEFAULT_MODE.to_string(),
+    }
+}
+
+/// The peek the base makes of the `scrolling_peek` of the person's file
+/// (`parse`): a whole number is bounded to [`PEEK_MAX`], anything else is
+/// [`PEEK_DEFAULT`].
+fn base_peek(lit: &Lit) -> u32 {
+    match lit {
+        Lit::Int(n) => u32::try_from(*n).map_or(PEEK_MAX, |n| n.min(PEEK_MAX)),
+        Lit::Str(_) | Lit::Table(_) => PEEK_DEFAULT,
+    }
 }
 
 /// A workspace number written plainly (`7`, never `07` or `+7`), 1 to 99.
@@ -378,6 +426,15 @@ fn as_str(lit: &Lit, what: &str) -> Parsed<String> {
 impl Modes {
     /// What `bytes` hold (`None`: no file yet, the empty one).
     fn read(bytes: Option<&[u8]>) -> Parsed<Self> {
+        Self::read_with(bytes, false)
+    }
+
+    /// [`Modes::read`], and with `lenient` the two keys the theme level shares
+    /// are read as the base reads them ([`base_mode`], [`base_peek`]) and may
+    /// be written twice, the last one counting: a wrong value or a repeated
+    /// key then does not make the file unreadable. Everything else is as
+    /// strict as ever.
+    fn read_with(bytes: Option<&[u8]>, lenient: bool) -> Parsed<Self> {
         let Some(bytes) = bytes else {
             return Ok(Self::default());
         };
@@ -394,11 +451,14 @@ impl Modes {
             let key = key
                 .as_deref()
                 .ok_or("window-modes.lua: a position in the top table")?;
-            if seen.contains(&key) {
+            let shared = lenient && matches!(key, "mode" | "scrolling_peek");
+            if !shared && seen.contains(&key) {
                 return Err(format!("window-modes.lua: {key} twice"));
             }
             seen.push(key);
             match (key, lit) {
+                ("mode", lit) if lenient => out.mode = Some(base_mode(lit)),
+                ("scrolling_peek", lit) if lenient => out.peek = Some(base_peek(lit)),
                 ("mode", lit) => {
                     let mode = as_str(lit, "mode")?;
                     if !valid_mode(&mode) {
@@ -746,9 +806,7 @@ fn mode_field(bytes: &[u8]) -> Field {
         .find(|(key, _)| key.as_deref() == Some("mode"))
     {
         None => Field::Absent,
-        Some((_, Lit::Str(text))) => {
-            Field::Said(MODES.iter().copied().find(|mode| mode == text))
-        }
+        Some((_, Lit::Str(text))) => Field::Said(MODES.iter().copied().find(|mode| mode == text)),
         Some((_, Lit::Int(_) | Lit::Table(_))) => Field::Said(None),
     }
 }
@@ -884,9 +942,8 @@ fn store_file(home: &Path) -> PathBuf {
 fn read_mode(home: &Path, state: Option<&Path>) -> (bool, Option<&'static str>) {
     let (person_file, person_text) =
         crate::input_session::read_data_file(&modes_file(home), HEADER);
-    let theme = state.map(|state| {
-        crate::input_session::read_data_file(&theme_file(state), THEME_HEADER)
-    });
+    let theme =
+        state.map(|state| crate::input_session::read_data_file(&theme_file(state), THEME_HEADER));
     let theme_level = match &theme {
         Some((file, text)) => Level::of(file, text),
         None => Level::Missing,
@@ -1200,35 +1257,46 @@ impl Keys {
         text
     }
 
-    /// What a theme level's text holds, in its closed form: a `return` of the
-    /// two keys, each once with a good value, and nothing else.
-    fn from_theme_text(text: &str) -> Parsed<Self> {
-        let fields = match Reader::new(text).file() {
-            Ok(Lit::Table(fields)) => fields,
-            Ok(Lit::Str(_) | Lit::Int(_)) => return Err("not a table".into()),
-            Err(why) => return Err(format!("not readable: {why}")),
-        };
-        let mut keys = Self::default();
-        let mut seen: Vec<&str> = Vec::new();
-        for (key, lit) in &fields {
-            let key = key.as_deref().ok_or("a position in the top table")?;
-            if seen.contains(&key) {
-                return Err(format!("{key} twice"));
-            }
-            seen.push(key);
-            match (key, lit) {
-                ("mode", Lit::Str(mode)) if valid_mode(mode) => keys.mode = Some(mode.clone()),
-                ("mode", _) => return Err(mode_why()),
-                ("scrolling_peek", Lit::Int(n)) => match valid_peek(*n) {
-                    Some(peek) => keys.scrolling_peek = Some(peek),
-                    None => return Err(peek_why()),
-                },
-                ("scrolling_peek", _) => return Err(peek_why()),
-                (other, _) => return Err(format!("{other} is not a field of the theme level")),
-            }
+    /// What a person's file carries of the two keys, as the base reads them
+    /// ([`base_mode`], [`base_peek`]): a key with a bad value is there all the
+    /// same, and a key written twice is the last one, as in a Lua table.
+    fn of_fields(fields: &[(Option<String>, Lit)]) -> Self {
+        Self {
+            mode: last_of(fields, "mode").map(base_mode),
+            scrolling_peek: last_of(fields, "scrolling_peek").map(base_peek),
         }
-        Ok(keys)
     }
+
+    /// What a theme level's text holds, as the base reads it (`parse_theme`):
+    /// each of the two keys when its last occurrence has a good value. A key
+    /// with a bad value is ignored (nothing is bounded), so are the keys this
+    /// module does not know, and a text that is not a table of literals in the
+    /// grammar above holds nothing.
+    fn from_theme_text(text: &str) -> Self {
+        let Ok(Lit::Table(fields)) = Reader::new(text).file() else {
+            return Self::default();
+        };
+        Self {
+            mode: match last_of(&fields, "mode") {
+                Some(Lit::Str(mode)) if valid_mode(mode) => Some(mode.clone()),
+                _ => None,
+            },
+            scrolling_peek: match last_of(&fields, "scrolling_peek") {
+                Some(Lit::Int(n)) => valid_peek(*n),
+                _ => None,
+            },
+        }
+    }
+}
+
+/// The value of the last field of a table named `name`, which is the one a Lua
+/// table constructor keeps.
+fn last_of<'a>(fields: &'a [(Option<String>, Lit)], name: &str) -> Option<&'a Lit> {
+    fields
+        .iter()
+        .rev()
+        .find(|(key, _)| key.as_deref() == Some(name))
+        .map(|(_, lit)| lit)
 }
 
 /// The failure of an edit made through [`update_file`]: the line that goes to
@@ -1251,7 +1319,10 @@ fn describe(error: &UpdateError) -> String {
         UpdateError::NotText(path) => format!("{}: not UTF-8 text", path.display()),
         UpdateError::NotAFile(path) => format!("{}: not a regular file", path.display()),
         UpdateError::Busy(path) => {
-            format!("{}: kept changing while waiting for its lock", path.display())
+            format!(
+                "{}: kept changing while waiting for its lock",
+                path.display()
+            )
         }
         UpdateError::Io { path, kind } => format!("{}: {kind}", path.display()),
     }
@@ -1339,12 +1410,17 @@ fn theme_set_with(writer: FileWriter, state: &Path, input: &str) -> Result<Theme
     if keys.is_empty() {
         return remove_theme(writer, &path);
     }
-    let updated = update_file(writer, &path, true, |text| -> Result<Option<String>, Fail> {
-        if let Some(text) = text {
-            ensure_ours(&path, text)?;
-        }
-        Ok(Some(keys.theme_text()))
-    })
+    let updated = update_file(
+        writer,
+        &path,
+        true,
+        |text| -> Result<Option<String>, Fail> {
+            if let Some(text) = text {
+                ensure_ours(&path, text)?;
+            }
+            Ok(Some(keys.theme_text()))
+        },
+    )
     .map_err(|fail| fail.0)?;
     Ok(ThemeSet {
         changed: updated == Updated::Written,
@@ -1403,57 +1479,57 @@ fn layer<T: Clone>(person: Option<T>, theme: Option<T>, default: T) -> Layer<T> 
     }
 }
 
-/// The person's file as this module reads it (`None`: no file); one it cannot
-/// read is an error, never taken for an empty one.
-fn read_person(home: &Path) -> Result<Option<Modes>, String> {
-    let path = modes_file(home);
-    let Some(text) = read_text(&path, HEADER)? else {
-        return Ok(None);
-    };
-    Modes::read(Some(text.as_bytes()))
-        .map(Some)
-        .map_err(|why| format!("{}: {why}", path.display()))
+/// What the person's file carries of the two keys, as the base reads them
+/// (module doc): nothing for a file that is not there or that this module
+/// cannot read.
+fn read_person(home: &Path) -> Keys {
+    match read_text(&modes_file(home), HEADER) {
+        Ok(Some(text)) => match Reader::new(&text).file() {
+            Ok(Lit::Table(fields)) => Keys::of_fields(&fields),
+            _ => Keys::default(),
+        },
+        Ok(None) | Err(_) => Keys::default(),
+    }
 }
 
-/// The theme level (nothing for no file); one outside its closed form is an
-/// error.
-fn read_theme(state: &Path) -> Result<Keys, String> {
-    let path = theme_file(state);
-    let Some(text) = read_text(&path, THEME_HEADER)? else {
-        return Ok(Keys::default());
-    };
-    Keys::from_theme_text(&text).map_err(|why| format!("{}: {why}", path.display()))
+/// What the theme level carries (module doc): nothing for a file that is not
+/// there or that this module cannot read.
+fn read_theme(state: &Path) -> Keys {
+    match read_text(&theme_file(state), THEME_HEADER) {
+        Ok(Some(text)) => Keys::from_theme_text(&text),
+        Ok(None) | Err(_) => Keys::default(),
+    }
 }
 
 /// What the two levels carry and which one wins, for each of the two keys.
+/// Only an unknown config folder is an error: what the levels hold is read as
+/// the base reads it (module doc).
 pub fn effective(session: &crate::input_session::InputSession) -> Result<Effective, String> {
     let home = session.config_home().ok_or(NO_CONFIG)?;
-    effective_with(&home, session.state_home.as_deref())
+    Ok(effective_with(&home, session.state_home.as_deref()))
 }
 
 /// [`effective`] over its places: the config folder `home` and the state
 /// folder `state` (`None`: no theme level can be there).
-fn effective_with(home: &Path, state: Option<&Path>) -> Result<Effective, String> {
-    let person = read_person(home)?
-        .map(|modes| Keys::of(&modes))
-        .unwrap_or_default();
-    let theme = match state {
-        Some(state) => read_theme(state)?,
-        None => Keys::default(),
-    };
-    Ok(Effective {
+fn effective_with(home: &Path, state: Option<&Path>) -> Effective {
+    let person = read_person(home);
+    let theme = state.map(read_theme).unwrap_or_default();
+    Effective {
         mode: layer(person.mode, theme.mode, DEFAULT_MODE.to_string()),
         scrolling_peek: layer(person.scrolling_peek, theme.scrolling_peek, PEEK_DEFAULT),
-    })
+    }
 }
 
 // --- person-clear and person-restore
 
 /// Takes `mode` and `scrolling_peek` out of the person's file and answers the
-/// values they had (`null`: the key was not there), as [`Keys`] writes them.
-/// The rest of the file is what the provider's `apply` makes of it with those
-/// two deletions. A file that is not there, or has neither key, is not
-/// written; one this module cannot read is an error and is left as it is.
+/// values they had as the base reads them (`null`: the key was not there), as
+/// [`Keys`] writes them. The rest of the file is what the provider's `apply`
+/// makes of it with those two deletions. The answer is the only copy of the
+/// values: the file is written before this returns. A file that is not there,
+/// or has neither key, is not written; one this module cannot read or write
+/// back whole counts as no file (module doc): `null` for both keys, and it is
+/// left as it is.
 pub fn person_clear(session: &crate::input_session::InputSession) -> Result<Keys, String> {
     let home = session.config_home().ok_or(NO_CONFIG)?;
     person_clear_with(session.writer(), &home)
@@ -1463,26 +1539,35 @@ pub fn person_clear(session: &crate::input_session::InputSession) -> Result<Keys
 /// `writer` that may write there.
 fn person_clear_with(writer: FileWriter, home: &Path) -> Result<Keys, String> {
     let path = modes_file(home);
+    if read_text(&path, HEADER).is_err() {
+        return Ok(Keys::default());
+    }
     let mut before = Keys::default();
-    update_file(writer, &path, false, |text| -> Result<Option<String>, Fail> {
-        let Some(text) = text else {
-            return Ok(None);
-        };
-        let mut modes = Modes::read(Some(text.as_bytes()))
-            .map_err(|why| Fail(format!("{}: {why}", path.display())))?;
-        before = Keys::of(&modes);
-        if before.is_empty() {
-            return Ok(None);
-        }
-        for key in ["mode", "scrolling_peek"] {
-            modes
-                .apply_one(&Edit::Delete {
-                    key: key.to_string(),
-                })
-                .map_err(wire)?;
-        }
-        Ok(Some(text_of(modes.write())))
-    })
+    update_file(
+        writer,
+        &path,
+        false,
+        |text| -> Result<Option<String>, Fail> {
+            let Some(text) = text else {
+                return Ok(None);
+            };
+            let Ok(mut modes) = Modes::read_with(Some(text.as_bytes()), true) else {
+                return Ok(None);
+            };
+            before = Keys::of(&modes);
+            if before.is_empty() {
+                return Ok(None);
+            }
+            for key in ["mode", "scrolling_peek"] {
+                modes
+                    .apply_one(&Edit::Delete {
+                        key: key.to_string(),
+                    })
+                    .map_err(wire)?;
+            }
+            Ok(Some(text_of(modes.write())))
+        },
+    )
     .map_err(|fail| fail.0)?;
     Ok(before)
 }
@@ -1495,10 +1580,12 @@ pub struct Restored {
 }
 
 /// Puts back the keys of `input` (what [`person_clear`] answered) that the
-/// person's file does not carry now: a value the person set since wins. A file
-/// that is not there is created in the provider's layout when there is
-/// something to put back; with nothing to put back nothing is written. A file
-/// this module cannot read is an error and is left as it is.
+/// person's file does not carry now, whatever value it has for them: a value
+/// the person set since wins. A file that is not there is created in the
+/// provider's layout when there is something to put back; with nothing to put
+/// back nothing is written. A file this module cannot read or write back whole
+/// counts as one that carries them (module doc): nothing is restored and it is
+/// left as it is. Only a bad `input` is an error.
 pub fn person_restore(
     session: &crate::input_session::InputSession,
     input: &str,
@@ -1512,35 +1599,44 @@ pub fn person_restore(
 fn person_restore_with(writer: FileWriter, home: &Path, input: &str) -> Result<Restored, String> {
     let wanted = Keys::from_json(input, true)?;
     let path = modes_file(home);
+    if read_text(&path, HEADER).is_err() {
+        return Ok(Restored { restored: vec![] });
+    }
     let mut restored: Vec<&'static str> = Vec::new();
-    update_file(writer, &path, true, |text| -> Result<Option<String>, Fail> {
-        let mut modes = Modes::read(text.map(str::as_bytes))
-            .map_err(|why| Fail(format!("{}: {why}", path.display())))?;
-        let mut put: Vec<&'static str> = Vec::new();
-        if let (Some(mode), None) = (&wanted.mode, &modes.mode) {
-            modes
-                .apply_one(&Edit::Set {
-                    key: "mode".to_string(),
-                    value: Value::from(mode.as_str()),
-                })
-                .map_err(wire)?;
-            put.push("mode");
-        }
-        if let (Some(peek), None) = (wanted.scrolling_peek, modes.peek) {
-            modes
-                .apply_one(&Edit::Set {
-                    key: "scrolling_peek".to_string(),
-                    value: Value::from(peek),
-                })
-                .map_err(wire)?;
-            put.push("scrolling_peek");
-        }
-        if put.is_empty() {
-            return Ok(None);
-        }
-        restored = put;
-        Ok(Some(text_of(modes.write())))
-    })
+    update_file(
+        writer,
+        &path,
+        true,
+        |text| -> Result<Option<String>, Fail> {
+            let Ok(mut modes) = Modes::read_with(text.map(str::as_bytes), true) else {
+                return Ok(None);
+            };
+            let mut put: Vec<&'static str> = Vec::new();
+            if let (Some(mode), None) = (&wanted.mode, &modes.mode) {
+                modes
+                    .apply_one(&Edit::Set {
+                        key: "mode".to_string(),
+                        value: Value::from(mode.as_str()),
+                    })
+                    .map_err(wire)?;
+                put.push("mode");
+            }
+            if let (Some(peek), None) = (wanted.scrolling_peek, modes.peek) {
+                modes
+                    .apply_one(&Edit::Set {
+                        key: "scrolling_peek".to_string(),
+                        value: Value::from(peek),
+                    })
+                    .map_err(wire)?;
+                put.push("scrolling_peek");
+            }
+            if put.is_empty() {
+                return Ok(None);
+            }
+            restored = put;
+            Ok(Some(text_of(modes.write())))
+        },
+    )
     .map_err(|fail| fail.0)?;
     Ok(Restored { restored })
 }
@@ -2508,17 +2604,21 @@ mod tests {
         let both = r#"{"mode":"scrolling","scrolling_peek":32}"#;
         assert_eq!(set_theme(&state, both), Ok(ThemeSet { changed: true }));
         let text = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(text, format!("{THEME_HEADER}\nreturn {{\n    mode = \"scrolling\",\n    scrolling_peek = 32,\n}}\n"));
+        let layout = "return {\n    mode = \"scrolling\",\n    scrolling_peek = 32,\n}\n";
+        assert_eq!(text, format!("{THEME_HEADER}\n{layout}"));
         assert_eq!(text, theme_text_of(Some("scrolling"), Some(32)));
         // Written, no temporary file left beside it.
-        assert_eq!(std::fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        assert_eq!(
+            std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
+            1
+        );
         // What was written reads back through the closed form.
         assert_eq!(
             Keys::from_theme_text(&text),
-            Ok(Keys {
+            Keys {
                 mode: Some("scrolling".into()),
                 scrolling_peek: Some(32)
-            })
+            }
         );
 
         // The same content again, in another spelling of the input: no write.
@@ -2650,7 +2750,7 @@ mod tests {
             Some(&theme_text_of(Some("floating"), None)),
         );
         assert_eq!(
-            serde_json::to_value(effective_with(&home, Some(&state)).unwrap()).unwrap(),
+            serde_json::to_value(effective_with(&home, Some(&state))).unwrap(),
             json!({
                 "mode": {"value": "scrolling", "origin": "person", "person": "scrolling", "theme": "floating"},
                 "scrolling_peek": {"value": 40, "origin": "person", "person": 40, "theme": null}
@@ -2666,7 +2766,7 @@ mod tests {
 
         // Nothing at all: the defaults, no error.
         let (_dir, home, state) = two_levels("eff-none", None, None);
-        let found = effective_with(&home, Some(&state)).unwrap();
+        let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode, layer(None, None, DEFAULT_MODE.to_string()));
         assert_eq!(found.mode.origin, "default");
         assert_eq!(found.mode.value, "tiling");
@@ -2677,7 +2777,7 @@ mod tests {
 
         // The theme level alone.
         let (_dir, home, state) = two_levels("eff-theme", None, Some(&theme));
-        let found = effective_with(&home, Some(&state)).unwrap();
+        let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode.origin, "theme");
         assert_eq!(found.mode.value, "scrolling");
         assert_eq!(found.mode.person, None);
@@ -2687,7 +2787,7 @@ mod tests {
 
         // The person's file alone.
         let (_dir, home, state) = two_levels("eff-person", Some(&full()), None);
-        let found = effective_with(&home, Some(&state)).unwrap();
+        let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode.origin, "person");
         assert_eq!(found.mode.theme, None);
         assert_eq!(found.scrolling_peek.origin, "person");
@@ -2695,14 +2795,14 @@ mod tests {
 
         // Both: the person's key wins, key by key.
         let (_dir, home, state) = two_levels("eff-both", Some(person_mode), Some(&theme));
-        let found = effective_with(&home, Some(&state)).unwrap();
+        let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode.origin, "person");
         assert_eq!(found.mode.value, "floating");
         assert_eq!(found.mode.theme.as_deref(), Some("scrolling"));
         assert_eq!(found.scrolling_peek.origin, "theme");
         assert_eq!(found.scrolling_peek.value, 32);
         let (_dir, home, state) = two_levels("eff-both2", Some(person_peek), Some(&theme));
-        let found = effective_with(&home, Some(&state)).unwrap();
+        let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode.origin, "theme");
         assert_eq!(found.scrolling_peek.origin, "person");
         assert_eq!(found.scrolling_peek.value, 80);
@@ -2710,34 +2810,190 @@ mod tests {
 
         // No state folder known: the person's file and the defaults.
         let (_dir, home, _state) = two_levels("eff-nostate", Some(person_mode), None);
-        let found = effective_with(&home, None).unwrap();
+        let found = effective_with(&home, None);
         assert_eq!(found.mode.value, "floating");
         assert_eq!(found.scrolling_peek.origin, "default");
     }
 
+    /// The mode and the peek the base makes of a wrong value are the ones the
+    /// Lua tests pin (`tests/unit/test_modes.lua`, the person's file masks the
+    /// theme level with them).
     #[test]
-    fn effective_refuses_a_level_outside_its_grammar() {
-        for person in [
-            "return { mode = \"tiling\", extra = 1 }\n",
-            "this is not a table (",
+    fn a_wrong_value_is_the_one_the_base_makes_of_it() {
+        assert_eq!(base_mode(&Lit::Str("floating".into())), "floating");
+        for lit in [
+            Lit::Str("bogus".into()),
+            Lit::Str(String::new()),
+            Lit::Int(5),
+            Lit::Table(vec![]),
         ] {
-            let (_dir, home, state) = two_levels("eff-bad-person", Some(person.as_bytes()), None);
-            let why = effective_with(&home, Some(&state)).unwrap_err();
-            assert!(!why.is_empty() && !why.contains('\n'), "{person}: {why:?}");
+            assert_eq!(base_mode(&lit), DEFAULT_MODE, "{lit:?}");
+        }
+        assert_eq!(base_peek(&Lit::Int(0)), 0);
+        assert_eq!(base_peek(&Lit::Int(77)), 77);
+        assert_eq!(base_peek(&Lit::Int(u64::from(PEEK_MAX))), PEEK_MAX);
+        for above in [121, 130, 999_999_999, u64::MAX] {
+            assert_eq!(base_peek(&Lit::Int(above)), PEEK_MAX, "{above}");
+        }
+        for lit in [Lit::Str("wide".into()), Lit::Table(vec![])] {
+            assert_eq!(base_peek(&lit), PEEK_DEFAULT, "{lit:?}");
+        }
+    }
+
+    /// The person's file with `lines` for the two keys, and a workspace that
+    /// the clear leaves alone.
+    fn person_with(lines: &str) -> String {
+        format!(
+            "return {{\n{lines}    workspaces = {{\n        [\"3\"] = \"floating\",\n    }},\n}}\n"
+        )
+    }
+
+    #[test]
+    fn effective_reads_a_wrong_value_of_the_person_as_the_base_does() {
+        let theme = theme_text_of(Some("scrolling"), Some(32));
+        for (lines, mode, peek) in [
+            (
+                "    mode = \"bogus\",\n    scrolling_peek = 130,\n",
+                "tiling",
+                PEEK_MAX,
+            ),
+            (
+                "    mode = 5,\n    scrolling_peek = \"wide\",\n",
+                "tiling",
+                PEEK_DEFAULT,
+            ),
+            (
+                "    mode = {},\n    scrolling_peek = {},\n",
+                "tiling",
+                PEEK_DEFAULT,
+            ),
+            (
+                "    mode = \"floating\",\n    mode = \"scrolling\",\n    scrolling_peek = 5,\n    scrolling_peek = 9,\n",
+                "scrolling",
+                9,
+            ),
+        ] {
+            let person = person_with(lines);
+            let (_dir, home, state) =
+                two_levels("eff-wrong", Some(person.as_bytes()), Some(&theme));
+            let found = effective_with(&home, Some(&state));
+            // The person's key masks the theme level, with the value the base reads.
+            assert_eq!(found.mode.origin, "person", "{lines}");
+            assert_eq!(found.mode.value, mode, "{lines}");
+            assert_eq!(found.mode.person.as_deref(), Some(mode), "{lines}");
+            assert_eq!(found.mode.theme.as_deref(), Some("scrolling"));
+            assert_eq!(found.scrolling_peek.origin, "person", "{lines}");
+            assert_eq!(found.scrolling_peek.value, peek, "{lines}");
+            assert_eq!(found.scrolling_peek.person, Some(peek), "{lines}");
+            assert_eq!(found.scrolling_peek.theme, Some(32));
+            // Reading changes nothing.
             assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), person);
         }
-        for theme in [
-            "return { mode = \"nope\" }\n",
-            "return { scrolling_peek = 121 }\n",
-            "return { mode = \"tiling\", mode = \"floating\" }\n",
-            "return { workspaces = {} }\n",
-            "return { mode = \"tiling\", other = true }\n",
-            "return 3\n",
-            "garbage (\n",
-        ] {
-            let (_dir, home, state) = two_levels("eff-bad-theme", Some(&full()), Some(theme));
-            assert!(effective_with(&home, Some(&state)).is_err(), "{theme}");
+    }
+
+    #[test]
+    fn effective_takes_a_person_file_it_cannot_read_for_no_file() {
+        let theme = theme_text_of(Some("scrolling"), Some(32));
+        let texts: Vec<&[u8]> = vec![
+            b"this is not a table (",
+            b"return { mode = \"tiling\", mode = }\n",
+            b"return { mode = os.getenv(\"HOME\") }\n",
+            b"return 5\n",
+            b"\xff\xfe\n",
+            b"",
+            // The base loads these, the grammar of this module does not (module
+            // doc): a long comment, a peek that is not plain digits.
+            b"return { mode = \"tiling\" } --[[ more ]]\n",
+            b"return { scrolling_peek = 5.5 }\n",
+            b"return { scrolling_peek = -3 }\n",
+        ];
+        for person in texts {
+            let (_dir, home, state) = two_levels("eff-broken-person", Some(person), Some(&theme));
+            // No person level, so the theme level applies in full (the base
+            // does the same for the files it cannot load).
+            let found = effective_with(&home, Some(&state));
+            assert_eq!(found.mode.origin, "theme", "{person:?}");
+            assert_eq!(found.mode.value, "scrolling", "{person:?}");
+            assert_eq!(found.mode.person, None, "{person:?}");
+            assert_eq!(found.scrolling_peek.origin, "theme", "{person:?}");
+            assert_eq!(found.scrolling_peek.value, 32, "{person:?}");
+            assert_eq!(found.scrolling_peek.person, None, "{person:?}");
+            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), person);
         }
+        // A folder in the file's place.
+        let (_dir, home, state) = two_levels("eff-person-dir", None, Some(&theme));
+        std::fs::create_dir_all(modes_file(&home)).unwrap();
+        let found = effective_with(&home, Some(&state));
+        assert_eq!(found.mode.origin, "theme");
+        assert_eq!(found.scrolling_peek.person, None);
+    }
+
+    #[test]
+    fn effective_reads_the_theme_level_as_the_base_does() {
+        // The theme level's text, then the mode and the peek it carries.
+        for (theme, mode, peek) in [
+            // A key this module does not know, the person's own keys included.
+            (
+                "return { mode = \"floating\", other = true, workspaces = {} }\n",
+                Some("floating"),
+                None,
+            ),
+            // A key written twice is the last one.
+            (
+                "return { mode = \"tiling\", mode = \"floating\", scrolling_peek = 1, scrolling_peek = 2 }\n",
+                Some("floating"),
+                Some(2),
+            ),
+            (
+                "return { mode = \"floating\", mode = \"nope\" }\n",
+                None,
+                None,
+            ),
+            // A bad value is ignored, never bounded, and leaves the other key alone.
+            (
+                "return { mode = \"nope\", scrolling_peek = 121 }\n",
+                None,
+                None,
+            ),
+            (
+                "return { mode = \"nope\", scrolling_peek = 32 }\n",
+                None,
+                Some(32),
+            ),
+            (
+                "return { mode = 5, scrolling_peek = \"3\" }\n",
+                None,
+                None,
+            ),
+            // Not a table of literals: no level.
+            ("return 3\n", None, None),
+            ("garbage (\n", None, None),
+            ("return { mode = os.getenv(\"HOME\") }\n", None, None),
+            ("", None, None),
+        ] {
+            let (_dir, home, state) = two_levels("eff-theme-degrade", None, Some(theme));
+            let found = effective_with(&home, Some(&state));
+            assert_eq!(found.mode.theme.as_deref(), mode, "{theme}");
+            assert_eq!(found.scrolling_peek.theme, peek, "{theme}");
+            assert_eq!(found.mode.person, None, "{theme}");
+            let origin = |present: bool| if present { "theme" } else { "default" };
+            assert_eq!(found.mode.origin, origin(mode.is_some()), "{theme}");
+            assert_eq!(
+                found.scrolling_peek.origin,
+                origin(peek.is_some()),
+                "{theme}"
+            );
+            // The person's file still wins over whatever the level holds.
+            let (_dir, home, state) = two_levels("eff-theme-degrade2", Some(&full()), Some(theme));
+            let found = effective_with(&home, Some(&state));
+            assert_eq!(found.mode.origin, "person", "{theme}");
+            assert_eq!(found.scrolling_peek.value, 40, "{theme}");
+        }
+        // A theme level that is not text is no level either.
+        let (_dir, home, state) = two_levels("eff-theme-bytes", None, None);
+        std::fs::create_dir_all(theme_file(&state).parent().unwrap()).unwrap();
+        std::fs::write(theme_file(&state), b"\xff\xfe").unwrap();
+        assert_eq!(effective_with(&home, Some(&state)).mode.origin, "default");
     }
 
     #[test]
@@ -2793,7 +3049,11 @@ mod tests {
         );
         // Restoring only what was there.
         assert_eq!(
-            person_restore_with(FileWriter::Real, &home, r#"{"mode":"tiling","scrolling_peek":null}"#),
+            person_restore_with(
+                FileWriter::Real,
+                &home,
+                r#"{"mode":"tiling","scrolling_peek":null}"#
+            ),
             Ok(Restored {
                 restored: vec!["mode"]
             })
@@ -2907,23 +3167,129 @@ mod tests {
     }
 
     #[test]
-    fn a_person_file_outside_the_grammar_is_never_rewritten_by_clear_or_restore() {
-        for text in [
-            "return { mode = \"tiling\", extra = 1 }\n",
-            "return { mode = \"tiling\" } -- and more\nprint(1)\n",
-            "not lua at all (",
+    fn person_clear_and_restore_take_a_wrong_value_as_the_base_does() {
+        for (lines, answer) in [
+            (
+                "    mode = \"bogus\",\n    scrolling_peek = 130,\n",
+                json!({"mode": "tiling", "scrolling_peek": 120}),
+            ),
+            (
+                "    mode = 5,\n    scrolling_peek = \"wide\",\n",
+                json!({"mode": "tiling", "scrolling_peek": 44}),
+            ),
+            (
+                "    mode = \"floating\",\n    mode = \"scrolling\",\n    scrolling_peek = 5,\n    scrolling_peek = 9,\n",
+                json!({"mode": "scrolling", "scrolling_peek": 9}),
+            ),
         ] {
-            let (_dir, home, _state) = two_levels("hand-edited", Some(text.as_bytes()), None);
-            let inode = inode_of(&modes_file(&home));
-            let why = person_clear_with(FileWriter::Real, &home).unwrap_err();
-            assert!(!why.is_empty() && !why.contains('\n'), "{text}: {why:?}");
-            assert!(
-                person_restore_with(FileWriter::Real, &home, r#"{"scrolling_peek":3}"#).is_err(),
-                "{text}"
+            let person = person_with(lines);
+            let (_dir, home, _state) = two_levels("clear-wrong", Some(person.as_bytes()), None);
+            // What `effective` says the person has is what the clear takes out.
+            let seen = effective_with(&home, None);
+            let cleared = person_clear_with(FileWriter::Real, &home).unwrap();
+            assert_eq!(serde_json::to_value(&cleared).unwrap(), answer, "{lines}");
+            assert_eq!(seen.mode.person, cleared.mode, "{lines}");
+            assert_eq!(
+                seen.scrolling_peek.person, cleared.scrolling_peek,
+                "{lines}"
             );
-            assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), text);
-            assert_eq!(inode_of(&modes_file(&home)), inode, "{text}");
+            // Both keys are gone; the rest is the provider's layout of it.
+            let middle = std::fs::read(modes_file(&home)).unwrap();
+            assert_eq!(get(&middle, "mode"), None, "{lines}");
+            assert_eq!(get(&middle, "scrolling_peek"), None, "{lines}");
+            let rest = apply(None, &[set("workspaces.3", json!("floating"))]).unwrap();
+            assert_eq!(middle, rest, "{lines}");
+            // The answer given back puts the values the base had read.
+            assert_eq!(
+                person_restore_with(FileWriter::Real, &home, &answer.to_string()),
+                Ok(Restored {
+                    restored: vec!["mode", "scrolling_peek"]
+                }),
+                "{lines}"
+            );
+            let after = std::fs::read(modes_file(&home)).unwrap();
+            assert_eq!(get(&after, "mode"), Some(answer["mode"].clone()));
+            assert_eq!(
+                get(&after, "scrolling_peek"),
+                Some(answer["scrolling_peek"].clone())
+            );
         }
+    }
+
+    #[test]
+    fn person_restore_does_not_overwrite_a_key_that_has_a_wrong_value() {
+        let person = person_with("    mode = \"bogus\",\n    scrolling_peek = 130,\n");
+        let (_dir, home, _state) = two_levels("restore-wrong", Some(person.as_bytes()), None);
+        let inode = inode_of(&modes_file(&home));
+        assert_eq!(
+            person_restore_with(
+                FileWriter::Real,
+                &home,
+                r#"{"mode":"floating","scrolling_peek":3}"#
+            ),
+            Ok(Restored { restored: vec![] })
+        );
+        assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), person);
+        assert_eq!(inode_of(&modes_file(&home)), inode);
+    }
+
+    #[test]
+    fn a_person_file_that_cannot_be_read_or_written_back_whole_counts_as_no_file() {
+        let texts: Vec<&[u8]> = vec![
+            b"not lua at all (",
+            b"return { mode = \"tiling\" } -- and more\nprint(1)\n",
+            b"return { scrolling_peek = 5.5 }\n",
+            b"\xff\xfe\n",
+            // Keys it reads, but a field it would lose in writing the file
+            // back, or a workspace that is none.
+            b"return { mode = \"tiling\", extra = 1 }\n",
+            b"return { scrolling_peek = 5, workspaces = { [\"0\"] = \"floating\" } }\n",
+        ];
+        for text in texts {
+            let (_dir, home, _state) = two_levels("hand-edited", Some(text), None);
+            let inode = inode_of(&modes_file(&home));
+            // No error, nothing taken out, nothing put back, nothing written.
+            assert_eq!(
+                person_clear_with(FileWriter::Real, &home),
+                Ok(Keys::default()),
+                "{text:?}"
+            );
+            assert_eq!(
+                person_restore_with(
+                    FileWriter::Real,
+                    &home,
+                    r#"{"mode":"floating","scrolling_peek":3}"#
+                ),
+                Ok(Restored { restored: vec![] }),
+                "{text:?}"
+            );
+            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), text, "{text:?}");
+            assert_eq!(inode_of(&modes_file(&home)), inode, "{text:?}");
+        }
+        // A folder in the file's place is left alone too.
+        let (_dir, home, _state) = two_levels("clear-dir", None, None);
+        std::fs::create_dir_all(modes_file(&home)).unwrap();
+        assert_eq!(
+            person_clear_with(FileWriter::Real, &home),
+            Ok(Keys::default())
+        );
+        assert_eq!(
+            person_restore_with(FileWriter::Real, &home, r#"{"mode":"floating"}"#),
+            Ok(Restored { restored: vec![] })
+        );
+        assert!(modes_file(&home).is_dir());
+    }
+
+    #[test]
+    fn a_write_that_fails_is_still_an_error_for_clear_and_restore() {
+        let (_dir, home, _state) = two_levels("clear-refuse", Some(&full()), None);
+        let before = std::fs::read(modes_file(&home)).unwrap();
+        let why = person_clear_with(FileWriter::Refuse, &home).unwrap_err();
+        assert!(why.contains("refused"), "{why}");
+        let why =
+            person_restore_with(FileWriter::Refuse, &home, r#"{"mode":"floating"}"#).unwrap_err();
+        assert!(why.contains("refused"), "{why}");
+        assert_eq!(std::fs::read(modes_file(&home)).unwrap(), before);
     }
 
     // ------------------------------------------ the copy takes the theme level
@@ -2936,7 +3302,10 @@ mod tests {
         let with_mode = person("return { mode = \"floating\" }");
         let without = person("return { workspaces = {} }");
 
-        assert_eq!(mode_in_force(Level::Missing, Level::Missing), Some("tiling"));
+        assert_eq!(
+            mode_in_force(Level::Missing, Level::Missing),
+            Some("tiling")
+        );
         assert_eq!(mode_in_force(Level::Missing, theme), Some("scrolling"));
         assert_eq!(mode_in_force(with_mode, theme), Some("floating"));
         assert_eq!(mode_in_force(with_mode, Level::Missing), Some("floating"));
@@ -3017,11 +3386,7 @@ mod tests {
 
         // A theme level that cannot be read, and nothing from the person: the
         // key goes (not known), as for an unreadable person's file.
-        let (_dir, home, state) = two_levels(
-            "copy-theme-garbage",
-            None,
-            Some("garbage (\n"),
-        );
+        let (_dir, home, state) = two_levels("copy-theme-garbage", None, Some("garbage (\n"));
         std::fs::create_dir_all(store_file(&home).parent().unwrap()).unwrap();
         std::fs::write(store_file(&home), r#"{"windowModeGeneral":"scrolling"}"#).unwrap();
         assert_eq!(

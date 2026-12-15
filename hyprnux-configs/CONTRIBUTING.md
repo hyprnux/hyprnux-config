@@ -121,10 +121,17 @@ even with a bad value. `modes.settings(api)` is the one function every reader as
 `vertical` axis, the copy of the general mode). A bad theme value is one report under the theme file's
 short name and the key is ignored; a key this base does not know is only counted in the step's detail;
 a file that is not a table or does not load gives nothing and one problem. `workspaces` and `floating_apps`
-stay the user's file's alone. `window-modes effective` reports the value, its origin and each level;
-`person-clear` and `person-restore` take the user's two keys out and put them back (only the ones still
-missing); the copy of the general mode (`reload`, `sync-store`) follows the mode in force, so a theme
-level alone is enough to act. The path unit watches both files.
+stay the user's file's alone. A user's file that does not load counts as no file there (the theme level
+applies in full, the error is reported). With no user's file the theme level acts only when it makes the
+general mode something else than tiling: one that says what the base says registers no handler and makes
+no rule (its peek counts on a scrolling workspace only). `window-modes effective` reports the value, its
+origin and each level; `person-clear` and `person-restore` take the user's two keys out and put them back
+(only the ones still missing). None of the three fails on what a level holds: the utility reads both
+levels as `parse` and `parse_theme` do (a wrong key of the user's file counts as `parse` normalizes it and
+still masks the theme, a file it cannot read counts as no file and is left alone, a theme key that is
+unknown is ignored and one written twice is the last one; `docs/settings-utility.md` has the rest); the
+copy of the general mode (`reload`, `sync-store`) follows the mode in force, so a theme level that
+scrolls or floats is enough to act. The path unit watches both files.
 
 - Rules: `defaults/rules/modes.lua` runs first of the default rules, so a class policy (file dialogs),
   the `tiled` class and the user's rules beat a mode (rules apply in order, last wins). Names
@@ -171,7 +178,7 @@ level alone is enough to act. The path unit watches both files.
   action's keys in Settings keeps the behaviour (the SCROLLING_KEYS ones are by combo: another combo of the
   action keeps its workspace meaning).
 - The peek: `scrolling_peek` (whole number of px, 0 to 120, default 44 when absent; out of range is
-  bounded and reported, a value that is no number gives 44, never an error) shows the edge of the neighbouring
+  bounded and reported, a value that is no number gives 44, never an error) shows the edge of the neighboring
   windows on each side of a scrolling workspace. The layout lays columns outside its work area (the neighbour
   peeks into the bar and the gaps_out margin, no Hyprland option sets it), so the lever is the margin:
   `modes.apply_struts` puts `hl.workspace_rule({ workspace = "<id>", gaps_out = { top, right, bottom, left } })` on
