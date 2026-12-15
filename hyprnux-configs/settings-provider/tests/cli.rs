@@ -776,7 +776,7 @@ fn window_modes_theme_commands_speak_json_on_stdin_and_stdout() {
         json_of(run("effective", "{}")),
         json!({
             "mode": {"value": "tiling", "origin": "default", "person": null, "theme": null},
-            "scrolling_peek": {"value": 56, "origin": "default", "person": null, "theme": null}
+            "scrolling_peek": {"value": 44, "origin": "default", "person": null, "theme": null}
         })
     );
 

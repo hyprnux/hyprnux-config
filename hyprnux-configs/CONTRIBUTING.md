@@ -170,8 +170,8 @@ level alone is enough to act. The path unit watches both files.
   SUPER = 64, CTRL = 4); `lib/binds.lua` asks `modes.scroll_action` for each bind, so a user who remaps an
   action's keys in Settings keeps the behaviour (the SCROLLING_KEYS ones are by combo: another combo of the
   action keeps its workspace meaning).
-- The peek: `scrolling_peek` (whole number of px, 0 to 120, default 56 when absent; out of range is
-  bounded and reported, a value that is no number gives 56, never an error) shows the edge of the neighbouring
+- The peek: `scrolling_peek` (whole number of px, 0 to 120, default 44 when absent; out of range is
+  bounded and reported, a value that is no number gives 44, never an error) shows the edge of the neighbouring
   windows on each side of a scrolling workspace. The layout lays columns outside its work area (the neighbour
   peeks into the bar and the gaps_out margin, no Hyprland option sets it), so the lever is the margin:
   `modes.apply_struts` puts `hl.workspace_rule({ workspace = "<id>", gaps_out = { top, right, bottom, left } })` on

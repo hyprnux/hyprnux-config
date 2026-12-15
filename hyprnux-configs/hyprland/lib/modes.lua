@@ -13,7 +13,7 @@ global <const> *
 --       mode = "tiling",                          -- the general mode; missing or unknown: tiling
 --       workspaces = { ["2"] = "floating" },      -- per workspace id (1 to 99); missing or unknown: follow the general mode
 --       floating_apps = { "pavucontrol" },        -- classes that always float, in every mode
---       scrolling_peek = 56,                      -- px of the neighbouring windows seen on each side of a scrolling workspace (0 to 120)
+--       scrolling_peek = 44,                      -- px of the neighbouring windows seen on each side of a scrolling workspace (0 to 120)
 --   }
 --
 -- The theme level, $XDG_STATE_HOME/hyprnux/theme/window-modes.lua (~/.local/state/... when that is unset),
@@ -64,7 +64,7 @@ M.APPS_MAX = 200
 M.APP_LEN_MAX = 120
 -- The peek of the neighbouring windows on a scrolling workspace, in pixels: what applies when neither file says
 -- anything, and the highest value (the lowest is 0: no margin, Hyprland's own layout).
-M.PEEK_DEFAULT = 56
+M.PEEK_DEFAULT = 44
 M.PEEK_MAX = 120
 local IS_MODE = { tiling = true, scrolling = true, floating = true }
 local KNOWN = { mode = true, workspaces = true, floating_apps = true, scrolling_peek = true }

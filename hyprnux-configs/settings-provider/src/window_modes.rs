@@ -21,7 +21,7 @@
 //! - `mode`: the general mode, `"tiling"`, `"scrolling"` or `"floating"`;
 //! - `scrolling_peek`: the pixels of the neighbouring windows
 //!   shown on each side of a scrolling workspace, a whole number from 0 to
-//!   120 (absent: the base's 56; 0: the layout as Hyprland makes it);
+//!   120 (absent: the base's 44; 0: the layout as Hyprland makes it);
 //! - `workspaces.<n>`: the mode of workspace `n` (1 to 99, written plainly),
 //!   one of the same three; `workspaces` alone reads the whole map as an
 //!   object (absent while it is empty) and replaces it as a whole;
@@ -133,7 +133,7 @@ pub const APP_LEN_MAX: usize = 120;
 /// The peek the base uses when no level says one (`M.PEEK_DEFAULT`): the
 /// provider writes nothing for it; `window-modes effective` reports it as the
 /// default, and a test pins it to the base's.
-pub const PEEK_DEFAULT: u32 = 56;
+pub const PEEK_DEFAULT: u32 = 44;
 /// The highest peek, in pixels (`M.PEEK_MAX`).
 pub const PEEK_MAX: u32 = 120;
 
@@ -1810,7 +1810,7 @@ mod tests {
             );
             assert_eq!(get(&bytes, "scrolling_peek"), Some(json!(peek)));
         }
-        // no file, no key: the page's default (56) is only displayed, nothing is written
+        // no file, no key: the page's default (44) is only displayed, nothing is written
         assert_eq!(Modes::read(None).unwrap().get("scrolling_peek"), None);
         let bytes = apply(None, &[set("scrolling_peek", json!(56))]).unwrap();
         assert_eq!(
