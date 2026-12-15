@@ -13,6 +13,8 @@ global <const> *
 -- the wrong type or out of range is reported and left out, the others still apply; an unknown key
 -- is reported and ignored; a missing or wrong version applies nothing. Hyprland keeps no bounds on
 -- Lua options, so every bound is checked here. Cases: docs/input-vectors.json.
+-- A device udev has no data for is a note: it stays listed unclassified and in the text live and
+-- rescan return, and is never reported as a configuration error (see is_note).
 -- Nothing here spawns or writes: it reads /proc, /sys and /run/udev (lib/pointing) and the text of
 -- custom.lua (lib/custom), and a runtime call stays far below Hyprland's 250 ms.
 
@@ -460,6 +462,11 @@ end
 -- The instance: one per base (api), holding the state, the devices and what was emitted.
 ------------------------------------------------------------------------------
 
+-- Whether a problem is only a note, not a configuration error: lib/pointing's line for a device udev
+-- has no data for (just plugged, going away, a container). A note stays in the text live and rescan
+-- return, and never reaches api.report, so it is no banner and no entry of hyprctl configerrors.
+local function is_note(msg) return msg:find("^no udev data for ") ~= nil end
+
 -- opts.read(path, max) replaces lib/pointing's file reader (tests); opts.pointing the device module.
 function M.new(api, opts)
     opts = opts or {}
@@ -547,12 +554,17 @@ function M.new(api, opts)
         merge(state, values)
         scan(problem)
         send(derive(state, devices, P, problem, emitted.blocks), false, nil)
-        return problems
+        -- The loader reports what this returns: the notes stay out.
+        local errors = {}
+        for _, msg in ipairs(problems) do
+            if not is_note(msg) then errors[#errors + 1] = msg end
+        end
+        return errors
     end
 
     local function finish(where, problems)
         for _, msg in ipairs(problems) do
-            if api.once("input:" .. where .. ":" .. msg) then api.report(where, msg) end
+            if not is_note(msg) and api.once("input:" .. where .. ":" .. msg) then api.report(where, msg) end
         end
         return #problems == 0 and "ok" or table.concat(problems, "\n")
     end
@@ -560,7 +572,7 @@ function M.new(api, opts)
     -- Settings' changes while Hyprland runs: `t` has the shape of input.lua with only the changed
     -- keys. Sends what differs from what this base already gave Hyprland, never a key custom.lua sets.
     -- Returns "ok" when there is no problem (an empty answer is "unknown request" to hyprctl repl),
-    -- else the problems, one per line, the texts report_text lists.
+    -- else the problems and notes, one per line (report_text lists the problems only).
     -- repl emptied Hyprland's error list: the base's problems are listed again first.
     function inst.live(t)
         api.relist_errors()

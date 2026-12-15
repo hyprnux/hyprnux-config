@@ -111,7 +111,9 @@ function M.scan(read)
         if is_pointer(d) or d.touchscreen or d.tablet then
             devices[#devices + 1] = d
         elseif not n.known and n.mouse_handler then
-            devices[#devices + 1] = d   -- no udev data yet: listed unclassified rather than lost
+            -- No udev data yet: listed unclassified rather than lost. The line is a note, not a
+            -- configuration error: lib/input returns it in its answers and never reports it.
+            devices[#devices + 1] = d
             problems[#problems + 1] = "no udev data for " .. n.event .. " (" .. n.kernel .. ")"
         end
     end

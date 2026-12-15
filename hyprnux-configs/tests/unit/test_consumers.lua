@@ -1423,6 +1423,57 @@ hl.device({ name = "keyd-virtual-pointer", ["sensitivity"] = 1, left_handed = tr
         T.eq(sim.option("input.sensitivity"), 0.6)
     end)
 
+    -- A mouse node udev has no data for (just plugged in, or going away): lib/pointing lists it
+    -- unclassified and says so in a line that is a note, not a configuration error.
+    local NO_UDEV = { name = "Unplugged Receiver", event = 21, handlers = "event21 mouse21" }
+    local NO_UDEV_NOTE = "no udev data for event21 (Unplugged Receiver)"
+
+    T.test("a device without udev data is a note: in the answers and listed, never reported", function()
+        -- At load: the loader reports what load returns, so the note is not in it.
+        local files = machine_files(machine("study", { NO_UDEV }))
+        local inst, _, reports = input(files)
+        T.eq(inst.load({ version = 1 }), {}, "load")
+        T.eq(reports, {})
+        -- The device stays listed, unclassified.
+        local listed
+        for _, d in ipairs((POINTING.scan(function(path) return files[path] end))) do
+            if d.event == "event21" then listed = d end
+        end
+        T.ok(listed ~= nil, "the device is listed")
+        T.eq({ listed.name, listed.mouse, listed.touchpad }, { "unplugged-receiver", false, false })
+
+        -- rescan: the answer keeps the line, nothing is reported.
+        local alone, _, alone_reports, alone_files = loaded({ version = 1 })
+        machine_files(machine("study", { NO_UDEV }), alone_files)
+        T.eq(alone.rescan(), NO_UDEV_NOTE, "rescan: the note is the answer, not \"ok\"")
+        T.eq(alone_reports, {})
+
+        -- A real problem in the same call is still reported, the note is not.
+        local both, _, both_reports, both_files = loaded({ version = 1, touchpad = { enabled = false } })
+        machine_files(machine("study", { HOMONYM, NO_UDEV }), both_files)
+        local real = "touchpad " .. TOUCHPAD .. ": cannot be turned off, its name is not unique"
+        local text = both.rescan()
+        T.has(text, NO_UDEV_NOTE)
+        T.has(text, real)
+        T.eq(both_reports, { { "hyprnux.input.rescan", real } })
+
+        -- live scans when it has no devices yet: same answer, same reports.
+        local fresh, _, fresh_reports = input(machine_files(machine("study", { NO_UDEV })))
+        local answer = fresh.live({ version = 1, mouse = { speed = 2, left_handed = true } })
+        T.has(answer, NO_UDEV_NOTE)
+        T.has(answer, "mouse.speed: expected a number from -1 to 1")
+        T.eq(fresh_reports, { { "hyprnux.input.live", "mouse.speed: expected a number from -1 to 1" } })
+    end)
+
+    T.test("hyprnux.input end to end: a device without udev data raises no error at load nor at rescan", function()
+        local sim = input_sim({ [C .. "/hyprnux/input.lua"] = "return { version = 1 }" }, machine("study", { NO_UDEV }))
+        T.ok(sim.load())
+        T.eq(sim.errors(), {}, "load")
+        T.eq(T.step(sim, "hyprnux/input.lua").status, "ok")
+        T.eq(sim.G.hyprnux.input.rescan(), NO_UDEV_NOTE)
+        T.eq(sim.errors(), {}, "rescan")
+    end)
+
     -- What `hyprctl repl` does before it runs its code: Hyprland's error list starts empty.
     local function repl_clears(sim)
         local e = sim.errors()

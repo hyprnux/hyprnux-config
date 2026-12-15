@@ -103,7 +103,8 @@ function API.report_text() end
 
 --- Settings' mouse and touchpad settings while Hyprland runs (lib/input). Both return their
 --- problems as text, exactly "ok" when none (hyprctl repl turns an empty answer into "unknown
---- request"), and report them (report_text); neither spawns nor writes.
+--- request"), and report them (report_text); neither spawns nor writes. A device udev has no data
+--- for is only a note: its line is in the text they return, never in the reported errors.
 ---@class Hyprnux.Input
 local Input = {}
 
