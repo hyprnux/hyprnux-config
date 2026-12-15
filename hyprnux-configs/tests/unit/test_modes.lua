@@ -1076,6 +1076,10 @@ return function(T)
         T.eq({ modes.parse_theme("nope") }, { {}, { "expected a table" }, {} })
         -- the keys of the person's file that are not the theme's are unknown here
         T.eq(select(3, modes.parse_theme({ workspaces = {}, floating_apps = {} })), { "floating_apps", "workspaces" })
+        -- unknown keys of any value, a `false` and the other types included: only their names, sorted by text
+        T.eq({ modes.parse_theme({ mode = "floating", other = true, n = 1.5, neg = -1, s = "x", t = {}, nested = { a = { b = 1 } }, [3] = false, gone = nil }) },
+            { { mode = "floating" }, {}, { "3", "n", "neg", "nested", "other", "s", "t" } }, "a good key stays whatever the unknown ones hold")
+        T.eq({ modes.parse_theme({ "positional", true, scrolling_peek = 7 }) }, { { scrolling_peek = 7 }, {}, { "1", "2" } }, "positions are unknown keys too")
     end)
 
     T.test("modes: the settings in force are the person's, else the theme level's, else the base's own, key by key", function()
@@ -1217,6 +1221,23 @@ return function(T)
         T.eq(theme_step(sim).detail, "1 key(s) this base does not know, ignored: frob")
     end)
 
+    T.test("modes: a theme level with unknown keys of every kind keeps the good keys, counts the others and reports nothing", function()
+        local text = 'return { mode = "scrolling", scrolling_peek = 32, other = true, n = 1.5, neg = -1, s = "x", t = {}, nested = { a = { b = 1 } }, [3] = false, gone = nil }'
+        local sim = new(nil, { theme = text })
+        T.eq(sim.errors(), {}, "unknown keys are never an error, whatever their value")
+        T.eq(sim.runtime_errors(), {})
+        T.eq(sim.option("general.layout"), "scrolling")
+        T.eq(struts(sim)[7], sides(32 + 5))
+        local step = theme_step(sim)
+        T.eq({ step.status, step.detail }, { "ok", "7 key(s) this base does not know, ignored: 3, n, neg, nested, other, s, t" },
+            "`gone = nil` makes no key")
+        -- the person's own keys are unknown here, and a `true` among them costs nothing
+        sim = new(nil, { theme = 'return { mode = "floating", workspaces = {}, floating_apps = true }' })
+        T.eq(sim.errors(), {})
+        T.eq(sim.G.hyprnux.lib.modes.mode_for(3), "floating")
+        T.eq(theme_step(sim).detail, "2 key(s) this base does not know, ignored: floating_apps, workspaces")
+    end)
+
     T.test("modes: a theme level that is not a table or does not load is reported and gives nothing", function()
         for _, text in ipairs({ "return 5", "return {", 'return { mode = os.getenv("HOME") }' }) do
             local sim = new(nil, { theme = text })
@@ -1301,8 +1322,91 @@ return function(T)
         T.eq(struts(sim)[5], sides(modes.PEEK_MAX + 5), "the person's peek, bounded, not the theme level's")
     end)
 
+    -- The forms of the person's two keys that `parse` takes or normalizes, through the loader that runs a data file
+    -- (a text, an empty environment). The same table as the utility's test `effective_reads_every_form_the_base_reads`
+    -- (settings-provider/src/window_modes.rs): the two sides cannot drift apart. A key the table does not give is not
+    -- there (`nil`, a name of the empty environment), so the theme level's value applies.
+    T.test("modes: every form of the person's mode and peek is read as the utility reads it, and masks the theme level when it is there", function()
+        local THEME_LEVEL = { mode = "scrolling", scrolling_peek = 32 }
+        local function settings(person)
+            return modes.settings({
+                data = function(name) if name == modes.FILE then return person end end,
+                state_data = function(name) if name == modes.THEME_FILE then return THEME_LEVEL end end,
+            })
+        end
+        local cases = {
+            -- numbers: bounded, rounded, written however
+            { "scrolling_peek = 56.5", peek = 57 }, { "scrolling_peek = 56.4", peek = 56 }, { "scrolling_peek = 32.0", peek = 32 },
+            { "scrolling_peek = -3", peek = 0 }, { "scrolling_peek = - 3", peek = 0 }, { "scrolling_peek = -0.4", peek = 0 },
+            { "scrolling_peek = 120.4", peek = 120 }, { "scrolling_peek = 119.5", peek = 120 }, { "scrolling_peek = 130", peek = 120 },
+            { "scrolling_peek = 1e9", peek = 120 }, { "scrolling_peek = 1e2", peek = 100 }, { "scrolling_peek = 1E+1", peek = 10 },
+            { "scrolling_peek = .5", peek = 1 }, { "scrolling_peek = 5.", peek = 5 }, { "scrolling_peek = 007", peek = 7 },
+            { "scrolling_peek = 0x10", peek = 16 }, { "scrolling_peek = 0XA.8p0", peek = 11 },
+            { "scrolling_peek = 99999999999999999999", peek = 120 },
+            -- what is no number is 44, whichever it is
+            { "scrolling_peek = true", peek = 44 }, { "scrolling_peek = false", peek = 44 }, { 'scrolling_peek = "40"', peek = 44 },
+            { "scrolling_peek = 'wide'", peek = 44 }, { "scrolling_peek = [[40]]", peek = 44 }, { "scrolling_peek = {}", peek = 44 },
+            { "scrolling_peek = { 40 }", peek = 44 },
+            -- `nil` takes the key out, the last one wins
+            { "scrolling_peek = nil" }, { "scrolling_peek = 5, scrolling_peek = nil" },
+            { "scrolling_peek = nil; scrolling_peek = 9", peek = 9 }, { "scrolling_peek = 5, scrolling_peek = 9", peek = 9 },
+            { "scrolling_peek = unknown_name" },
+            -- the environment the file runs in is an empty table, not nil
+            { "scrolling_peek = _ENV", peek = 44 }, { "mode = _ENV", mode = "tiling" },
+            -- the mode: a text that is one, however it is written
+            { "mode = 'floating'", mode = "floating" }, { "mode = [[floating]]", mode = "floating" },
+            { "mode = [==[floating]==]", mode = "floating" }, { [[mode = "\102loating"]], mode = "floating" },
+            { [[mode = "\x66loating"]], mode = "floating" }, { [[mode = "\u{66}loating"]], mode = "floating" },
+            { 'mode = "flo\\z \n    ating"', mode = "floating" }, { '["mode"] = "floating"', mode = "floating" },
+            { "['mode'] = 'floating'", mode = "floating" }, { "[ [[mode]] ] = 'floating'", mode = "floating" },
+            { "mode = 'floating', mode = 'scrolling'", mode = "scrolling" },
+            { "mode = 'floating', ['mode'] = 'scrolling'", mode = "scrolling" },
+            -- what is no mode is tiling, and still masks the theme level
+            { "mode = 'oblique'", mode = "tiling" }, { "mode = ''", mode = "tiling" }, { "mode = 'Floating'", mode = "tiling" },
+            { "mode = 5", mode = "tiling" }, { "mode = 5.5", mode = "tiling" }, { "mode = true", mode = "tiling" },
+            { "mode = false", mode = "tiling" }, { "mode = {}", mode = "tiling" }, { "mode = { 'scrolling' }", mode = "tiling" },
+            { "mode = nil" }, { "mode = unknown_name" }, { "mode = 'floating', mode = nil" },
+            -- the other keys of the table never matter, whatever they hold
+            { "frob = true, mode = 'floating'", mode = "floating" }, { "frob = nil, mode = 'floating'", mode = "floating" },
+            { "frob = -1.5e3, mode = 'floating'", mode = "floating" }, { "frob = {}, mode = 'floating'", mode = "floating" },
+            { "frob = { a = { b = { c = 1 } } }, mode = 'floating'", mode = "floating" },
+            { "[1] = 1, [true] = 2, [{}] = 3, [2.5] = 4, 'x', mode = 'floating'", mode = "floating" },
+            { "true, false, nil, 1, 'x', {}, mode = 'floating'", mode = "floating" },
+            { "workspaces = { ['3'] = 'floating' }, mode = 'floating'", mode = "floating" },
+            -- spaces and comments, short and long, anywhere
+            { "-- mode = 'floating'" }, { "--[[ mode = 'floating' ]] scrolling_peek = 7", peek = 7 },
+            { "--[==[ ]] ]==] mode = 'floating'", mode = "floating" },
+            { "mode --[[ a ]] = --[[ b ]] 'floating' --[[ c ]], -- d\n scrolling_peek = 7", mode = "floating", peek = 7 },
+            { "--[ not long\n mode = 'floating'", mode = "floating" },
+            { "mode = 'floating';\n scrolling_peek = 7;", mode = "floating", peek = 7 },
+            { "mode = 'floating',\n\v\f scrolling_peek = 7,", mode = "floating", peek = 7 },
+        }
+        for _, c in ipairs(cases) do
+            local person = assert(load("return {\n" .. c[1] .. "\n}\n", "=person", "t", {}))()
+            local cfg, acts = settings(person)
+            T.eq({ cfg.mode, cfg.peek, acts }, { c.mode or "scrolling", c.peek or 32, true }, c[1])
+        end
+        -- the file as a whole, not only the table: a `;` after it, no space after `return`, long comments around
+        -- (a byte order mark and a first line that begins with `#` are `loadfile`'s own, which the sim does not run)
+        for _, text in ipairs({
+            "return { mode = 'floating' };\n",
+            "return{mode='floating'}",
+            "--[[ a\nlong\ncomment ]]\nreturn { mode = 'floating' }\n--[[ and another ]]",
+        }) do
+            T.eq(assert(load(text, "=person", "t", {}))().mode, "floating", text)
+        end
+    end)
+
     T.test("modes: a person's file that does not load counts as no file: the theme level applies in full, the error is reported", function()
-        for _, text in ipairs({ "return {", "return 5 +", 'return { mode = os.getenv("HOME") }' }) do
+        -- the utility reads the same files as no file (its test `effective_takes_a_person_file_the_base_does_not_load_for_no_file`)
+        for _, text in ipairs({
+            "return {", "return 5 +", 'return { mode = os.getenv("HOME") }',
+            "this is not a table (", 'return { mode = "tiling", mode = }', "return { mode = tiling() }",
+            'return { mode = "tiling" } print(1)', 'return { mode = "tiling" } --[[ not closed', "return { mode = 'tiling }",
+            [[return { mode = "a\qb" }]], "return { mode = 1x }", 'return { [nil] = 1, mode = "tiling" }',
+            "return { 5 = 1 }", "return { end = 1 }", "return { true = 1 }", "return { scrolling_peek = 0x }",
+            "return 5\n", "return\n", "",
+        }) do
             local sim = new(text, { theme = THEME_SCROLLING })
             T.ok(#sim.errors() >= 1, text)
             T.has(sim.errors(), "hyprnux/window-modes.lua")
