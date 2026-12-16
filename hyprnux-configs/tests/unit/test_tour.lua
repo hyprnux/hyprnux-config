@@ -1,13 +1,12 @@
 -- The welcome tour's practice submap (defaults/binds/tour.lua): only the taught actions, on the
 -- user's own combos as bound (Settings' overrides included), Escape always leaving, and the
 -- 4-finger horizontal swipe redirected to the shell while it is active. Loaded with the shell's
--- drop-in from the same checkout, like test_shell_dropin.lua; skipped when the shell is not there.
+-- drop-in, from this package's copy of it like test_shell_dropin.lua.
 return function(T)
     local DROPIN = "/usr/share/hyprnux/hyprland.d/50-hyprnux-shell.lua"
     local OVERRIDES = T.CONFIG .. "/hyprnux/shortcut-overrides.lua"
     local TOUR = "hyprnux-tour"
-    local source, path = T.sibling("hyprnux-shell", "hyprland/hyprnux-shell.lua")
-    if not source then return end
+    local source, path = T.foreign("hyprnux-shell", "hyprland/hyprnux-shell.lua")
     local SHELL = path:match("^(.*)/[^/]*$")
 
     -- opts.shell = false leaves the shell's drop-in out; opts.no_tour replaces tour.lua with an

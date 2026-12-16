@@ -1,11 +1,11 @@
--- The desktop pet's drop-in (hyprnux-pets installs hyprnux-pet's dist/hyprnux-pets.lua as
--- /usr/share/hyprnux/hyprland.d/60-hyprnux-pets.lua) loaded on top of this base, from the same
--- checkout: one named layer rule for the pet's namespace, no animation, nothing else. Skipped when
--- the pet is not next to it.
+-- A drop-in of the shape the desktop pet package installs (as
+-- /usr/share/hyprnux/hyprland.d/60-hyprnux-pets.lua) loaded on top of this base: one named layer
+-- rule for the pet's namespace, no animation, nothing else. The file is tests/unit/data/pets-dropin-standin.lua,
+-- a stand-in written for these tests: the real drop-in is held by the repository of its package, not copied here.
+-- A missing stand-in fails the test.
 return function(T)
     local DROPIN = "/usr/share/hyprnux/hyprland.d/60-hyprnux-pets.lua"
-    local source = T.sibling("hyprnux-pet", "dist/hyprnux-pets.lua")
-    if not source then return end
+    local source = T.read(T.pkg .. "/tests/unit/data/pets-dropin-standin.lua")
 
     T.test("pets drop-in: loads with no error and gives the pet's layer no animation", function()
         local sim = T.sim({ files = { [DROPIN] = source }, dirs = { "/usr/share/hyprnux/hyprland.d" } })

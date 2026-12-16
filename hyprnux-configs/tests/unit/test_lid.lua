@@ -500,8 +500,7 @@ return function(T)
         local from_sh = {}
         for p in T.ok(alt, "brightness.sh matches card<n>-(...)-"):gmatch("[^|]+") do from_sh[#from_sh + 1] = p .. "-" end
         T.eq(sorted(from_sh), WANT, "brightness.sh")
-        local js = T.sibling("hyprnux-shell", "services/brightness/BacklightPick.js")
-        if not js then return end
+        local js = T.foreign("hyprnux-shell", "services/brightness/BacklightPick.js")
         local list = T.ok(js:match("INTERNAL_PREFIXES = %[(.-)%]"), "BacklightPick.js has INTERNAL_PREFIXES")
         local from_js = {}
         for p in list:gmatch('"([^"]+)"') do from_js[#from_js + 1] = p end

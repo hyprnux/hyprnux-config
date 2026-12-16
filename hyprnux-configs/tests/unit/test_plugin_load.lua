@@ -1,8 +1,8 @@
 -- hyprnux.load_plugin (lib/core, lib/plugins): a plugin built for another Hyprland line, or with
 -- libraries that are gone, is left out and says so; another commit of the same release line loads
 -- (the plugin's own guard decides, and the step says it); whatever the check cannot tell, or breaks
--- on, loads the plugin as before. The drop-in of hyprnux-appmenu is the real one (skipped when that
--- package is not next to this one), hyprglass's is the shape its recipe writes.
+-- on, loads the plugin as before. The drop-in of hyprnux-appmenu is the real one (this package's copy
+-- of it, in tools/data/foreign/), hyprglass's is the shape its recipe writes.
 return function(T)
     local DIR = "/usr/share/hyprnux/hyprland.d"
     local RUNNING = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947"
@@ -414,8 +414,7 @@ return function(T)
     end)
 
     T.test("plugin load: hyprnux-appmenu's own drop-in, on the same Hyprland and on another", function()
-        local source = T.sibling("hyprnux-appmenu", "hyprland/hyprnux-appmenu.lua")
-        if not source then return end
+        local source = T.foreign("hyprnux-appmenu", "hyprland/hyprnux-appmenu.lua")
         T.has(source, 'name = "hyprnux-appmenu"')
         T.has(source, 'hl.plugin.load("' .. APP_SO .. '")', "the fallback")
         local files = { [DIR .. "/30-hyprnux-appmenu.lua"] = source, ["/usr/lib/hyprnux-appmenu/stack"] = witness(RUNNING) }
@@ -432,8 +431,7 @@ return function(T)
     end)
 
     T.test("plugin load: hyprnux-appmenu's own drop-in loads another commit of the same release line", function()
-        local source = T.sibling("hyprnux-appmenu", "hyprland/hyprnux-appmenu.lua")
-        if not source then return end
+        local source = T.foreign("hyprnux-appmenu", "hyprland/hyprnux-appmenu.lua")
         local sim = load({ [DIR .. "/30-hyprnux-appmenu.lua"] = source, ["/usr/lib/hyprnux-appmenu/stack"] = witness(OTHER) },
             { version = "0.57.3" })
         T.eq(loads(sim), { APP_SO })

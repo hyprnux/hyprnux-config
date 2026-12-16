@@ -18,63 +18,28 @@
 #
 #   tests/verify-config.sh              OUT defaults to ${XDG_CACHE_HOME:-$HOME/.cache}/hyprnux-configs/verify-config
 #   VERIFY_CONFIG_OUT=<dir>             where the homes are built (never inside the package)
-#   DESKTOP_VECTORS=<file>              desktop-sync vectors (default: this checkout's copy, else the
-#                                       main checkout's, whichever has data-form desktop.lua vectors)
-# Exit: 0 pass, 1 fail, 2 skip (Hyprland not installed, or no vectors for the desktop-vectors home
-# while every fixture passed). Runs nothing but --verify-config.
+#
+# The desktop-sync vectors are this package's copy of them (tools/data/foreign/hyprnux-desktop-sync/docs/);
+# a missing copy, or one with no data-form desktop.lua, fails the run.
+# Exit: 0 pass, 1 fail, 2 skip (Hyprland not installed). Runs nothing but --verify-config.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PKG=$(cd "$HERE/.." && pwd)
 BASE="$PKG/hyprland"
-# shellcheck source=layout.sh
-source "$HERE/layout.sh"
-# The checkout around this package, at either depth (see layout.sh); empty when there is none.
-REPO=$(layout_root) || REPO=
 
 if ! command -v Hyprland >/dev/null 2>&1; then
     echo "verify-config: Hyprland is not installed; skipping"
     exit 2
 fi
 
-if common=$(git -C "$PKG" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
-    MAIN=$(dirname "$common")
-else
-    MAIN=$REPO
-fi
 OUT=${VERIFY_CONFIG_OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/hyprnux-configs/verify-config}
 case "$OUT/" in "$PKG"/*) echo "verify-config: OUT must be outside the package ($OUT)" >&2; exit 1 ;; esac
 mkdir -p "$OUT"
-VECTORS_REL=packages/hyprnux-desktop-sync/docs/desktop-sync-vectors.json
-if [[ -n ${DESKTOP_VECTORS:-} ]]; then
-    VECTORS=$DESKTOP_VECTORS
-else
-    VECTORS=
-    # This checkout's, else the main checkout's; in each, the toolkit's folder is in packages/ or, once that is a
-    # component, in components/hyprnux-toolkit/. A checkout is only searched when there is one.
-    for root in "$REPO" "$MAIN"; do
-        [[ -n $root ]] || continue
-        for candidate in "$root/$VECTORS_REL" \
-            "$root/components/hyprnux-toolkit/hyprnux-desktop-sync/docs/desktop-sync-vectors.json"; do
-            if [[ -f $candidate ]] && grep -q 'return {' "$candidate"; then VECTORS=$candidate; break 2; fi
-        done
-    done
-    if [[ -z $VECTORS ]]; then
-        # A neighbour that is here without its vectors file is a missing file, not a missing neighbour: it fails.
-        # (A file in the old form is not data-form vectors; that case still skips, as it always did.)
-        for root in "$REPO" "$MAIN"; do
-            [[ -n $root ]] || continue
-            for neighbour in "$root/packages/hyprnux-desktop-sync" \
-                "$root/components/hyprnux-toolkit/hyprnux-desktop-sync"; do
-                if [[ -d $neighbour && ! -f $neighbour/docs/desktop-sync-vectors.json ]]; then
-                    echo "verify-config: $neighbour is here but has no docs/desktop-sync-vectors.json" >&2
-                    exit 1
-                fi
-            done
-        done
-        echo "skipped: $VECTORS_REL is not in this repository" >&2
-    fi
-fi
+# The desktop sync's vectors, as this package keeps them (tools/data/foreign/): a missing copy fails the run.
+VECTORS_REL=tools/data/foreign/hyprnux-desktop-sync/docs/desktop-sync-vectors.json
+VECTORS=$PKG/$VECTORS_REL
+[[ -f $VECTORS ]] || { echo "verify-config: the copy $VECTORS_REL is missing from this package" >&2; exit 1; }
 
 write_entry() {   # $1 = home
     cat >"$1/.config/hypr/hyprland.lua" <<EOF
@@ -240,11 +205,6 @@ check_skel_starter
 
 # Every desktop-sync vector's desktop.lua through lib/consumers' desktop consumer, in one load.
 check_desktop_vectors() {
-    if [[ -z $VECTORS || ! -f $VECTORS ]]; then
-        echo "[SKIP] desktop-vectors: no ${VECTORS:-$VECTORS_REL}"
-        vectors_skipped=1
-        return
-    fi
     local home
     home=$(fresh_home desktop-vectors /nonexistent)
     local n
@@ -288,7 +248,11 @@ custom:close()
 print(n)
 EOF
 )
-    if [[ $n -eq 0 ]]; then echo "[SKIP] desktop-vectors: no data-form desktop.lua in $VECTORS"; vectors_skipped=1; return; fi
+    if [[ $n -eq 0 ]]; then
+        echo "[FAIL] desktop-vectors: no data-form desktop.lua in $VECTORS"
+        overall=1
+        return
+    fi
     run_hyprland "$home"
     local errors
     errors=$(listed_errors)
@@ -300,9 +264,6 @@ EOF
         overall=1
     fi
 }
-vectors_skipped=0
 check_desktop_vectors
 
-# An incomplete run is a SKIP, never a PASS.
-[[ $overall -eq 0 && $vectors_skipped -eq 1 ]] && overall=2
 exit "$overall"

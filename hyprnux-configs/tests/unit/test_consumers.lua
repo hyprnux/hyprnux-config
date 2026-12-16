@@ -401,39 +401,10 @@ return {
     end)
 
     T.test("desktop: every desktop-sync vector sets exactly the 4 keys, a valid cursor and motion block when it has them", function()
-        -- This checkout's vectors, else the main checkout's (a worktree may predate the data format). In each, the
-        -- toolkit's folder is in packages/ or, once that is a component, in components/hyprnux-toolkit/. This checkout is
-        -- the one around this package at either depth (T.repo), so it is found once this package is a component too.
-        local rels = { "/packages/hyprnux-desktop-sync/docs/desktop-sync-vectors.json",
-                       "/components/hyprnux-toolkit/hyprnux-desktop-sync/docs/desktop-sync-vectors.json" }
-        local candidates = {}
-        local function add_checkout(root)
-            if not root then return end
-            for _, rel in ipairs(rels) do candidates[#candidates + 1] = root .. rel end
-        end
-        if os.getenv("DESKTOP_VECTORS") then
-            candidates[1] = os.getenv("DESKTOP_VECTORS")
-        else
-            add_checkout(T.repo)
-            local h = io.popen("git -C '" .. T.pkg:gsub("'", "'\\''") .. "' rev-parse --path-format=absolute --git-common-dir 2>/dev/null")
-            local common = h and h:read("l")
-            if h then h:close() end
-            if common then add_checkout(common:match("^(.*)/[^/]+$")) end
-        end
-        local path, text = candidates[1], nil
-        for _, c in ipairs(candidates) do
-            local f = io.open(c, "r")
-            local body = f and f:read("a")
-            if f then f:close() end
-            if body and body:find("return {", 1, true) then path, text = c, body; break end
-        end
-        if not text then
-            -- Not when DESKTOP_VECTORS names the file: that is a path somebody gave, not a place of this repository.
-            if not os.getenv("DESKTOP_VECTORS") then
-                io.stderr:write(("skipped: %s is not in this repository\n"):format(rels[1]:sub(2)))
-            end
-            return T.skip("no data-form desktop.lua vectors at " .. table.concat(candidates, " or "))
-        end
+        -- The vectors of the desktop sync, as this package keeps them (tools/data/foreign/): the copy must be there
+        -- and hold data-form desktop.lua vectors.
+        local text, path = T.foreign("hyprnux-desktop-sync", "docs/desktop-sync-vectors.json")
+        T.ok(text:find("return {", 1, true), path .. " has no data-form desktop.lua vector")
         local doc = T.hyprsim.from_json(text)
         local checked, with_motion = 0, 0
         for _, v in ipairs(doc.vectors) do
@@ -486,7 +457,7 @@ return {
                 checked = checked + 1
             end
         end
-        if checked == 0 then return T.skip(path .. " has no desktop.lua in the data format") end
+        T.ok(checked > 0, path .. " has no desktop.lua in the data format")
         T.ok(with_motion > 0 or not text:find("motion = {", 1, true), "the vectors' motion blocks were checked")
     end)
 

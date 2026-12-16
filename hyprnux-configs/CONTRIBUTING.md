@@ -461,7 +461,22 @@ python3 tools/gen-keymaps.py      # regenerate tests/unit/keymaps.lua after an x
   only) with a fake `brightnessctl` that only logs: no real backlight is read or written.
 - `tests/unit/test_shell_dropin.lua` loads the shell's drop-in (`hyprland/hyprnux-shell.lua` of the shell package,
   installed as `hyprland.d/50-hyprnux-shell.lua`) on this base: no error, described and conflict-free
-  binds, named layer rules, nothing bound twice with a second copy. It is skipped, with a line on stderr, when the
-  shell is not in this repository.
+  binds, named layer rules, nothing bound twice with a second copy.
+- The tests that read another package's file read this package's copy of it, below `tools/data/foreign/<package>/`
+  at the same relative path as in that package, never the other package (`T.foreign` in `tests/unit/run.lua`;
+  `tests/run-all.sh` and `tests/verify-config.sh` read the same folder). A copy that is missing fails the test; it
+  is never skipped. Each copy is equal, byte for byte, to its original, which a check run where the repositories are
+  gathered verifies; when an original changes, copy it here again. The copies are not installed. They are:
+  the shell's `hyprland/hyprnux-shell.lua`, `config/browsers.json`, `services/brightness/BacklightPick.js`,
+  `shortcuts.d/hyprnux-shell.json`, `assets/icons/phosphor.json` and
+  `tests/container-bench/scenarios/snap/layout-messages/scenario.json`; the drop-ins
+  `hyprnux-appmenu/hyprland/hyprnux-appmenu.lua`, `hyprnux-gtk-appmenu/hyprland/hyprnux-gtk-appmenu.lua`,
+  and `hyprnux-gtk-theme/hyprland/hyprnux-gtk-theme.lua`;
+  `hyprnux-keylabels/src/lib.rs`, `hyprnux-desktop-sync/docs/desktop-sync-vectors.json`,
+  `hyprsnapedge/src/zone_band.hpp` and the standard's `standard/examples/provider-protocol/conformance.json`.
+  The test of the desktop pet's drop-in (`tests/unit/test_pets_dropin.lua`) reads a stand-in written for it,
+  `tests/unit/data/pets-dropin-standin.lua`, because that package is not copied here.
+  The two combo checks of `tests/unit/test_binds.lua` read every `tools/data/foreign/*/shortcuts.d/*.json`, so a
+  catalog that a package adds needs its copy there (today only the shell's).
 - The `check()` of the `hyprnux-hyprland` recipe runs the unit tests, the goldens and the catalog check;
   that of the `hyprnux-hyprland-settings` recipe runs the utility's tests.

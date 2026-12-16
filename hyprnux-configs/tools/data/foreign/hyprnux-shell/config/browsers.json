@@ -1,0 +1,14 @@
+{
+  "_comment": "The browsers the dock's default browser pin can be, in the Hyprnux base's order (hyprnux-configs hyprland/defaults/prefs.lua, role browser): each desktop entry id with its command. The base's test checks the commands, duplicates dropped, equal its list.",
+  "browsers": [
+    { "desktop": "zen-browser", "command": "zen-browser" },
+    { "desktop": "zen", "command": "zen-browser" },
+    { "desktop": "firefox", "command": "firefox" },
+    { "desktop": "chromium", "command": "chromium" },
+    { "desktop": "librewolf", "command": "librewolf" },
+    { "desktop": "brave-browser", "command": "brave" },
+    { "desktop": "google-chrome", "command": "google-chrome-stable" },
+    { "desktop": "microsoft-edge", "command": "microsoft-edge-stable" },
+    { "desktop": "opera", "command": "opera" }
+  ]
+}

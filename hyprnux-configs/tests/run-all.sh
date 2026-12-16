@@ -34,9 +34,7 @@
 # Scratch output goes to RUN_ALL_OUT (default ${XDG_CACHE_HOME:-$HOME/.cache}/hyprnux-configs/run-all),
 # never inside the package. Optional inputs, passed through:
 #   HYPRNUX_SETTINGS_BIN   the hyprnux-settings binary (default: PATH, then the checkouts' target/ dirs)
-#   SHELL_SHORTCUTS_DIR    the shell's shortcuts.d (default: packages/hyprnux-shell/shortcuts.d of the checkout
-#                          around this package; without one, check-shortcuts is skipped)
-#   DESKTOP_VECTORS        desktop-sync vectors for verify-config and the unit tests
+#   SHELL_SHORTCUTS_DIR    the shell's shortcuts.d (default: this package's copy, tools/data/foreign/hyprnux-shell/shortcuts.d)
 #   FISH_TOOLS             a folder with usr/bin/{zoxide,fzf,bat} and usr/share/fish (default: /)
 # Exit: 0 when nothing FAILed (a SKIP does not fail the run), 1 otherwise.
 set -uo pipefail   # not -e: every gate runs even when an earlier one fails
@@ -55,12 +53,8 @@ fi
 OUT=${RUN_ALL_OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/hyprnux-configs/run-all}
 case "$OUT/" in "$PKG"/*) echo "run-all: RUN_ALL_OUT must be outside the package ($OUT)" >&2; exit 1 ;; esac
 mkdir -p "$OUT"
-SHELL_SHORTCUTS_DIR=${SHELL_SHORTCUTS_DIR:-${REPO:+$REPO/components/hyprnux-shell/hyprnux-shell/shortcuts.d}}
-# A build tree keeps the shell at packages/hyprnux-shell.
-[[ -z $REPO || -d $SHELL_SHORTCUTS_DIR ]] || SHELL_SHORTCUTS_DIR=$REPO/packages/hyprnux-shell/shortcuts.d
-if [[ -z ${SHORTCUTS_EXTRA:-} && -n $SHELL_SHORTCUTS_DIR && -f $SHELL_SHORTCUTS_DIR/hyprnux-shell.json ]]; then
-    export SHORTCUTS_EXTRA="$SHELL_SHORTCUTS_DIR/hyprnux-shell.json"
-fi
+# The shell's catalog, as this package keeps it (tools/data/foreign/): the unit tests read the same copy.
+SHELL_SHORTCUTS_DIR=${SHELL_SHORTCUTS_DIR:-$PKG/tools/data/foreign/hyprnux-shell/shortcuts.d}
 cd "$PKG" || exit 1
 
 NAMES=()
@@ -119,9 +113,6 @@ utility_bin() {
 UTILITY=$(utility_bin)
 if [[ -z $UTILITY ]]; then
     echo "no hyprnux-hyprland-settings binary (set HYPRNUX_HYPRLAND_SETTINGS_BIN); skipping"
-    record check-shortcuts 2
-elif [[ -z $SHELL_SHORTCUTS_DIR ]]; then
-    echo "skipped: packages/hyprnux-shell/shortcuts.d is not in this repository" >&2
     record check-shortcuts 2
 else
     echo "$UTILITY"

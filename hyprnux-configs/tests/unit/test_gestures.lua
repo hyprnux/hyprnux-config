@@ -779,10 +779,10 @@ return function(T)
     -- The whole base in hyprsim
     ---------------------------------------------------------------------------------------------
     local DROPIN = "/usr/share/hyprnux/hyprland.d/50-hyprnux-shell.lua"
-    local shell_source, shell_path = T.sibling("hyprnux-shell", "hyprland/hyprnux-shell.lua")
+    local shell_source, shell_path = T.foreign("hyprnux-shell", "hyprland/hyprnux-shell.lua")
     local function sim_with(files, shell)
         local all, real = {}, {}
-        if shell and shell_source then
+        if shell then
             all[DROPIN] = shell_source
             real[1] = shell_path:match("^(.*)/[^/]*$")
         end
@@ -867,7 +867,6 @@ return function(T)
     end)
 
     T.test("base: with the shell and no file, Hyprland's list and options are the vectors' defaults", function()
-        if not shell_source then return end
         local sim = sim_with({}, true)
         T.eq(sim.errors(), {})
         local want = {}
@@ -882,7 +881,6 @@ return function(T)
 
     -- No default gesture runs the launcher any more: a person's own entry does, through the shell's shortcut.
     T.test("base: with the shell, a saved 4-finger swipe up toggles the launcher when the fingers lift", function()
-        if not shell_source then return end
         local sim = sim_with({ [FILE] = 'return { version = 1, gestures = {\n'
             .. '  { fingers = 4, direction = "up", action = "shortcut", shortcut = "hyprnux-shell/launcherToggle" },\n'
             .. '  { fingers = 4, direction = "horizontal", action = "workspace" } } }' }, true)
@@ -917,7 +915,6 @@ return function(T)
     -- Passes with a shell that still binds overviewToggle and with one that no longer does: the alias is read
     -- from the file, never from the session.
     T.test("base: a file entry naming the removed overviewToggle runs launcherToggle, without a word", function()
-        if not shell_source then return end
         local sim = sim_with({ [FILE] = 'return { version = 1, gestures = { { fingers = 3, direction = "up", action = "shortcut", shortcut = "hyprnux-shell/overviewToggle" } } }' }, true)
         T.eq(sim.errors(), {})
         T.eq(sim.G.hyprnux.errors, {})
@@ -985,7 +982,6 @@ return function(T)
     end)
 
     T.test("base: apply() during the welcome tour answers at once; the list goes out when the tour ends", function()
-        if not shell_source then return end
         local sim = sim_with({}, true)
         sim.emit("keybinds.submap", "hyprnux-tour")
         local n = #sim.gesture_calls()
@@ -1016,7 +1012,7 @@ return function(T)
         T.eq(b.action("hyprnux-configs/volumeUp").text, 'exec_cmd{wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5}')
         T.ok(b.action("hyprnux-configs/terminal") ~= nil, "keys off, still in the catalog")
         T.eq(b.combos("hyprnux-configs/terminal"), {})
-        if shell_source then T.eq(b.action("hyprnux-shell/launcherToggle").text, "global{quickshell:launcherToggle}") end
+        T.eq(b.action("hyprnux-shell/launcherToggle").text, "global{quickshell:launcherToggle}")
         T.eq(b.action("hyprnux-shell/nothing"), nil)
         T.eq(b.action("nobody/nothing"), nil)
     end)

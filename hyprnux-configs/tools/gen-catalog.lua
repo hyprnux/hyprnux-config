@@ -4,7 +4,7 @@ global <const> *
 --   lua tools/gen-catalog.lua            check the JSON, write catalog.lua
 --   lua tools/gen-catalog.lua --check    exit 1 when catalog.lua is not what the JSON gives
 --   lua tools/gen-catalog.lua --stdout   print it
--- loadfile("tools/gen-catalog.lua")("--module") returns { decode, check, render, generate, has_icons } for tests.
+-- loadfile("tools/gen-catalog.lua")("--module") returns { decode, check, render, generate } for tests.
 
 local mode = ...
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
@@ -16,9 +16,7 @@ local OUT = PKG .. "/hyprland/defaults/binds/catalog.lua"
 local INSTALLED = "/usr/share/hyprnux/hyprland"
 -- The icon names a catalog may give (`icon`): the shell's Phosphor map, the names it draws. The tool reads the copy of that map kept
 -- in this package (tools/data/foreign/hyprnux-shell/...), equal to the shell's file, so it needs no other component.
-local ICON_FILES = {
-    PKG .. "/tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json",
-}
+local ICON_FILE = PKG .. "/tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json"
 -- The catalog's translations: a `shortLabel` key must resolve in each of them.
 local LOCALES = { en = PKG .. "/settings.d/hyprnux-configs/locales/en.json", fr = PKG .. "/settings.d/hyprnux-configs/locales/fr.json" }
 
@@ -154,61 +152,23 @@ local function translations(key)
     return out
 end
 
--- The path of the shell's icon map, or nil when hyprnux-shell is in neither place. A shell folder that is there
--- without the map is an error: a rename must not turn the check green and empty.
-local function find_icon_map()
-    for _, path in ipairs(ICON_FILES) do
-        local f = io.open(path, "rb")
-        if f then
-            f:close()
-            return path
-        end
-    end
-    for _, path in ipairs(ICON_FILES) do
-        local shell = path:match("^(.*)/assets/icons/[^/]*$")
-        local d = io.open(shell, "r")   -- opening a directory succeeds on Linux; reading it is what fails
-        if d then
-            d:close()
-            error("no icon list at " .. path .. " (hyprnux-shell is there but has no such file)", 0)
-        end
-    end
-    return nil
-end
-
--- The names of the shell's icon map, read once, when a catalog first gives an icon; false when the shell is not there.
-local icon_names, said_no_icons
+-- The names of the shell's icon map, read once, when a catalog first gives an icon. A copy that is missing is an
+-- error: the check of the names is never left out.
+local icon_names
 local function load_icons()
     if icon_names == nil then
-        local path = find_icon_map()
-        if path then
-            local f = assert(io.open(path, "rb"))
-            local map = M.decode(f:read("a"))
-            f:close()
-            icon_names = type(map) == "table" and type(map.icons) == "table" and map.icons or {}
-        else
-            icon_names = false
-        end
+        local path = ICON_FILE
+        local f = io.open(path, "rb")
+        if not f then error("no icon list at " .. path, 0) end
+        local map = M.decode(f:read("a"))
+        f:close()
+        icon_names = type(map) == "table" and type(map.icons) == "table" and map.icons or {}
     end
     return icon_names
 end
 
--- Whether the shell's icon map is there to check the names of the icons against; a test that expects a refusal of
--- an unknown name asks first.
-function M.has_icons()
-    return load_icons() ~= false
-end
-
--- Without the map the check of the names is left out, said once on stderr, and an icon still has to be a string.
 local function is_icon(name)
-    local names = load_icons()
-    if not names then
-        if not said_no_icons then
-            said_no_icons = true
-            io.stderr:write("skipped: tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json is not in this package\n")
-        end
-        return type(name) == "string"
-    end
-    return type(name) == "string" and names[name] ~= nil
+    return type(name) == "string" and load_icons()[name] ~= nil
 end
 
 -- Every problem in `cat` (a decoded catalog), as "<id>: <what>" lines; empty when it is fine.

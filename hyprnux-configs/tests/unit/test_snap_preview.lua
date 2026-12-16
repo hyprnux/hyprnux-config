@@ -375,11 +375,10 @@ return function(T)
     end)
 
     ------------------------------------------------------------------ the names, against the plugin's source
-    -- The plugin's names, its default bands and its enum are read as text from components/hyprsnapedge
-    -- (skipped when that component is not there): a name added on one side only fails here.
+    -- The plugin's names, its default bands and its enum are read as text from the copy of hyprsnapedge's
+    -- src/zone_band.hpp this package keeps (tools/data/foreign/): a name added on one side only fails here.
     T.test("snap preview: the names of zones.lua are the plugin's, in the same order", function()
-        local source = T.sibling("hyprsnapedge", "src/zone_band.hpp")
-        if not source then return end
+        local source = T.foreign("hyprsnapedge", "src/zone_band.hpp")
         local list = T.ok(source:match("NAMES%s*=%s*{([^}]*)}"), "the NAMES line of zone_band.hpp")
         local names = {}
         for n in list:gmatch('"([^"]*)"') do names[#names + 1] = n end

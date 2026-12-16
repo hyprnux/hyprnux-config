@@ -1,11 +1,10 @@
 -- The shell's drop-in (hyprnux-shell installs hyprland/hyprnux-shell.lua as
--- /usr/share/hyprnux/hyprland.d/50-hyprnux-shell.lua) loaded on top of this base, from the same
--- checkout: it must follow the base's drop-in rules. Also the shell's browser list (the dock's
--- default pin), which follows the base's browser role. Skipped when the shell is not next to it.
+-- /usr/share/hyprnux/hyprland.d/50-hyprnux-shell.lua) loaded on top of this base, from the copy this
+-- package keeps of it (tools/data/foreign/): it must follow the base's drop-in rules. Also the shell's
+-- browser list (the dock's default pin), which follows the base's browser role.
 return function(T)
     local DROPIN = "/usr/share/hyprnux/hyprland.d/50-hyprnux-shell.lua"
-    local source, path = T.sibling("hyprnux-shell", "hyprland/hyprnux-shell.lua")
-    if not source then return end
+    local source, path = T.foreign("hyprnux-shell", "hyprland/hyprnux-shell.lua")
     local SHELL = path:match("^(.*)/[^/]*$")   -- the shell's hyprland/ folder
 
     local function load(files)
@@ -89,7 +88,7 @@ return function(T)
     end)
 
     T.test("shell browsers.json: its commands, in order and once each, are the base's browser role", function()
-        local doc = T.hyprsim.from_json(T.read(SHELL .. "/../config/browsers.json"))
+        local doc = T.hyprsim.from_json((T.foreign("hyprnux-shell", "config/browsers.json")))
         local commands, seen = {}, {}
         for _, b in ipairs(doc.browsers) do
             T.ok(type(b.desktop) == "string" and b.desktop ~= "", "a desktop entry id")

@@ -1542,8 +1542,7 @@ return function(T)
     end)
 
     T.test("modes: every layout message the scrolling binds send is one the bench scenario `layout-messages` proves", function()
-        local text = T.sibling("hyprnux-shell", "tests/container-bench/scenarios/snap/layout-messages/scenario.json")
-        if not text then return end
+        local text = T.foreign("hyprnux-shell", "tests/container-bench/scenarios/snap/layout-messages/scenario.json")
         local sent = {}
         for _, msg in pairs(modes.SCROLLING_FOCUS) do sent[msg] = true end
         for _, msg in pairs(modes.SCROLLING_ACTIONS) do sent[msg] = true end

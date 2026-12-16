@@ -1,7 +1,7 @@
 -- lib/binds, the JSON catalog (shortcuts.d/hyprnux-configs.json), its generated catalog.lua and
 -- the Lua-only families (defaults/binds/{workspaces,zoom,submaps}.lua).
 -- SHORTCUTS_EXTRA=<file.json>[:<file.json>...] adds catalogs to the cross-source duplicate check
--- (e.g. the root checkout's newer hyprnux-shell.json); a file replaces the repo's copy of its source.
+-- (e.g. a newer hyprnux-shell.json); a file replaces this package's copy of its source.
 return function(T)
     local gen = assert(loadfile(T.pkg .. "/tools/gen-catalog.lua"))("--module")
     local B = assert(loadfile(T.base .. "/lib/binds.lua"))()
@@ -307,13 +307,7 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
         T.has(problems({ a({ shortLabel = "Close" }) }), "x: shortLabel must be $configs.shortcuts.short.x")
         T.has(problems({ a({ shortLabel = "$configs.shortcuts.short.x" }) }), "x: shortLabel: no en translation for configs.shortcuts.short.x")
         T.has(problems({ a({ shortLabel = "$configs.shortcuts.short.x" }) }), "x: shortLabel: no fr translation for configs.shortcuts.short.x")
-        if gen.has_icons() then
-            T.has(problems({ a({ icon = "no-such-icon" }) }), "x: unknown icon 'no-such-icon'")
-        else
-            -- Only the refusal of a name needs the shell's icon map (the copy this package ships); the rest of this case holds without it.
-            io.stderr:write("skipped: tools/data/foreign/hyprnux-shell/assets/icons/phosphor.json is not in this package\n")
-            T.skip("the shell's icon map copy is not in this package")
-        end
+        T.has(problems({ a({ icon = "no-such-icon" }) }), "x: unknown icon 'no-such-icon'")
         T.has(problems({}, { fam({ icon = 3 }) }), "f: unknown icon '3'")
         T.has(problems({ a({ defaults = { "SUPER + Q" } }), a({ id = "y", defaults = { "super + q" } }) }),
             "y: 'super + q' is already used by x")
@@ -339,14 +333,9 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
     end)
 
     ------------------------------------------------------------------ across every catalog
-    -- Every shortcuts.d catalog of the repo (plus SHORTCUTS_EXTRA), by source; nil outside the repo
-    -- (a copy of this package alone). This package's own folder is added when the repo's packages/ does not
-    -- hold it, which is so once it is a component.
+    -- Every shortcuts.d catalog of this package and the copies it keeps of the other packages' catalogs
+    -- (tools/data/foreign/<package>/shortcuts.d/), plus SHORTCUTS_EXTRA, by source.
     local function catalogs()
-        if not T.repo then
-            io.stderr:write("skipped: packages/hyprnux-shell/shortcuts.d is not in this repository\n")
-            return nil
-        end
         local by_source, order, seen = {}, {}, {}
         local function add(path)
             if seen[path] then return end
@@ -355,7 +344,7 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
             if not by_source[cat.source] then order[#order + 1] = cat.source end
             by_source[cat.source] = { path = path, cat = cat }
         end
-        local h = io.popen("ls -1 '" .. T.repo .. "'/packages/*/shortcuts.d/*.json 2>/dev/null")
+        local h = io.popen("ls -1 '" .. T.pkg .. "'/tools/data/foreign/*/shortcuts.d/*.json 2>/dev/null")
         for path in h:lines() do add(path) end
         h:close()
         h = io.popen("ls -1 '" .. T.pkg .. "'/shortcuts.d/*.json 2>/dev/null")
@@ -388,13 +377,10 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
 
     T.test("no default combo is used twice across every shortcuts.d catalog (actions and families)", function()
         local list = catalogs()
-        if not list then return T.skip("not inside the repo (no sibling packages)") end
         local sources = {}
         for _, c in ipairs(list) do sources[#sources + 1] = c.cat.source end
         T.has(sources, "hyprnux-configs")
-        local shell = io.open(T.repo .. "/packages/hyprnux-shell/shortcuts.d")   -- the shell is in this checkout
-            or io.open(T.repo .. "/components/hyprnux-shell/hyprnux-shell/shortcuts.d")
-        if shell then shell:close(); T.has(sources, "hyprnux-shell") end
+        T.has(sources, "hyprnux-shell", "the copy of the shell's catalog is in tools/data/foreign/")
         T.eq(duplicates(list), {})
         local clash = { { cat = { source = "a", actions = { { id = "x", defaults = { "SUPER + V" } } } } },
             { cat = { source = "b", actions = {}, families = { { id = "f", members = { { n = 1, combo = "super + v" } } } } } } }
@@ -403,7 +389,6 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
 
     T.test("no other catalog's default takes a combo the base binds, Lua-only binds included", function()
         local list = catalogs()
-        if not list then return T.skip("not inside the repo (no sibling packages)") end
         local sim = T.sim()
         T.ok(sim.load())
         local base = {}
@@ -561,8 +546,7 @@ return { ["hyprnux-configs"] = { windowClose = { "SUPER + SHIFT + W" }, windowPi
         end
         local gen = codes(T.read(T.pkg .. "/tools/gen-keymaps.py"), "\nCODES = (%b[])")
         T.eq(#gen, 22, "tools/gen-keymaps.py lists the codes")
-        local lib = T.sibling("hyprnux-keylabels", "src/lib.rs")   -- in the repository, not in a package's source tree
-        if not lib then return end
+        local lib = T.foreign("hyprnux-keylabels", "src/lib.rs")
         T.eq(gen, codes(lib, "LAYOUT_DEPENDENT_CODES: %b[] = (%b[])"))
     end)
 

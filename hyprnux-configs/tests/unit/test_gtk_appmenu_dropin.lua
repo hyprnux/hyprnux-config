@@ -1,11 +1,10 @@
 -- hyprnux-gtk-appmenu's drop-in (installed as /usr/share/hyprnux/hyprland.d/30-hyprnux-gtk-appmenu.lua)
--- loaded on this base, from the same checkout: GTK_MODULES gets the module in front of the modules
--- the login already lists, the same on every reload, and the session start exports it. Skipped
--- when the package is not next to this one.
+-- loaded on this base, from the copy this package keeps of it (tools/data/foreign/): GTK_MODULES gets
+-- the module in front of the modules the login already lists, the same on every reload, and the
+-- session start exports it.
 return function(T)
     local DROPIN = "/usr/share/hyprnux/hyprland.d/30-hyprnux-gtk-appmenu.lua"
-    local source = T.sibling("hyprnux-gtk-appmenu", "hyprland/hyprnux-gtk-appmenu.lua")
-    if not source then return end
+    local source = T.foreign("hyprnux-gtk-appmenu", "hyprland/hyprnux-gtk-appmenu.lua")
 
     local function load(env)
         local sim = T.sim({ files = { [DROPIN] = source }, env = env, dirs = { "/usr/share/hyprnux/hyprland.d" } })

@@ -23,25 +23,7 @@ local filter = arg and arg[1]
 
 local hyprsim = dofile(TESTS .. "/hyprsim.lua")
 
--- The root of the checkout around this package, or nil when there is none: the folder that holds
--- packages/hyprnux-shell, two folders up (packages/hyprnux-configs of a checkout, a build tree) and then three
--- (hyprnux-configs/ of the hyprnux-config component, which is components/hyprnux-config of a checkout or stands
--- alone). The same recognition as layout_root of tests/layout.sh.
-local function checkout_root()
-    local two = PKG:match("^(.*)/[^/]+/[^/]+$")
-    local three = two and two:match("^(.*)/[^/]+$")
-    for _, root in ipairs({ two or false, three or false }) do
-        local d = root and (io.open(root .. "/packages/hyprnux-shell", "r")   -- opening a directory succeeds on Linux
-            or io.open(root .. "/components/hyprnux-shell/hyprnux-shell", "r"))
-        if d then
-            d:close()
-            return root
-        end
-    end
-    return nil
-end
-
-local T = { pkg = PKG, base = PKG .. "/hyprland", tests = TESTS, hyprsim = hyprsim, repo = checkout_root() }
+local T = { pkg = PKG, base = PKG .. "/hyprland", tests = TESTS, hyprsim = hyprsim }
 local cases = {}
 
 function T.test(name, fn) cases[#cases + 1] = { name = name, fn = fn, file = T.current } end
@@ -117,44 +99,18 @@ function T.skip(why)
     if running then running.skipped = true end
 end
 
--- A subject that lives in a sibling package (packages/<package>/<rel>): its source and path, or nil,
--- skipped, when that package is not next to this one. A sibling package that is there but lacks the
--- file fails: a rename must not turn the test into an empty green one.
--- A toolkit folder (hyprnux-keylabels, hyprnux-gtk-theme...) is beside this package or, once that is a component,
--- in components/hyprnux-toolkit/ of the checkout, and so is a pets folder (hyprnux-pet) in components/hyprnux-pets/:
--- the first place that has the file. A component that is a project of its own (hyprsnapedge) is
--- components/<package> itself. This package is packages/hyprnux-configs of the checkout, or hyprnux-configs/ of the
--- hyprnux-config component, one folder deeper (the component is at components/hyprnux-config of the checkout, or
--- stands alone): the checkout's root is looked for two folders up and then three, and the components folders are
--- searched under each, after the packages/ folder of that root: what stays in packages/ once this package is a
--- component (the shell, the app menu folders) is there.
-function T.sibling(package, rel)
-    local dirs = { T.pkg .. "/../" .. package }
-    for _, up in ipairs({ T.pkg .. "/../..", T.pkg .. "/../../.." }) do
-        dirs[#dirs + 1] = up .. "/packages/" .. package
-        for _, place in ipairs({ "components/hyprnux-toolkit/", "components/hyprnux-pets/", "components/" }) do
-            dirs[#dirs + 1] = up .. "/" .. place .. package
-        end
+-- A subject that lives in another package, as this package keeps it: the copy of <package>/<rel> below
+-- tools/data/foreign/, equal to the original, so a test needs no other repository. Returns its source and
+-- its path. A copy that is not there fails the test: it is never skipped.
+function T.foreign(package, rel)
+    local path = T.pkg .. "/tools/data/foreign/" .. package .. "/" .. rel
+    local f = io.open(path, "rb")
+    if not f then
+        error(("the copy tools/data/foreign/%s/%s is missing from this package"):format(package, rel), 2)
     end
-    for _, dir in ipairs(dirs) do
-        local path = dir .. "/" .. rel
-        local f = io.open(path, "rb")
-        if f then
-            local s = f:read("a")
-            f:close()
-            return s, path
-        end
-    end
-    for _, dir in ipairs(dirs) do
-        local d = io.open(dir, "r")   -- opening a directory succeeds on Linux; reading it is what fails
-        if d then
-            d:close()
-            error(("packages/%s is here but has no %s"):format(package, rel), 2)
-        end
-    end
-    io.stderr:write(("skipped: packages/%s/%s is not in this repository\n"):format(package, rel))
-    T.skip("packages/" .. package .. " is not next to this package")
-    return nil
+    local s = f:read("a")
+    f:close()
+    return s, path
 end
 
 -- The key of a combo when it is not one every layout has under that name, nil otherwise. Allowed: a

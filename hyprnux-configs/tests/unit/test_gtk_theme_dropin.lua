@@ -1,11 +1,9 @@
 -- hyprnux-gtk-theme's drop-in (installed as /usr/share/hyprnux/hyprland.d/40-hyprnux-gtk-theme.lua)
--- loaded on this base, from the same checkout: GIMP3_SYSCONFDIR points GIMP at the package's
--- folder, the same on every reload, and the session start exports it. Skipped when the package
--- is not next to this one.
+-- loaded on this base, from the copy this package keeps of it (tools/data/foreign/): GIMP3_SYSCONFDIR
+-- points GIMP at the package's folder, the same on every reload, and the session start exports it.
 return function(T)
     local DROPIN = "/usr/share/hyprnux/hyprland.d/40-hyprnux-gtk-theme.lua"
-    local source = T.sibling("hyprnux-gtk-theme", "hyprland/hyprnux-gtk-theme.lua")
-    if not source then return end
+    local source = T.foreign("hyprnux-gtk-theme", "hyprland/hyprnux-gtk-theme.lua")
 
     local function load()
         local sim = T.sim({ files = { [DROPIN] = source }, dirs = { "/usr/share/hyprnux/hyprland.d" } })
