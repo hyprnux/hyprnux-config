@@ -47,7 +47,7 @@ pub const MAX_BYTES: usize = 256 * 1024;
 
 /// One token of a Lua text.
 #[derive(Debug, Clone, PartialEq)]
-enum Tok {
+pub(crate) enum Tok {
     /// A string literal's text; `escaped` when a backslash is in it (its
     /// value isn't its text).
     Str {
@@ -61,13 +61,13 @@ enum Tok {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Token {
-    tok: Tok,
+pub(crate) struct Token {
+    pub(crate) tok: Tok,
     /// Its line, from 0.
     line: usize,
     /// Its bytes in the text: `start..end`.
-    start: usize,
-    end: usize,
+    pub(crate) start: usize,
+    pub(crate) end: usize,
 }
 
 const OPEN_WORDS: [&str; 4] = ["function", "if", "do", "repeat"];
@@ -95,15 +95,13 @@ fn long_close(bytes: &[u8], from: usize, level: usize) -> Option<usize> {
         .map(|at| from + at)
 }
 
-/// The tokens of `src`, comments left out, each with its line and bytes.
-fn tokens(src: &str) -> Vec<Token> {
+/// The tokens of `src`, comments left out, each with its line and bytes, and
+/// whether every string and long comment of `src` is closed.
+pub(crate) fn lex(src: &str) -> (Vec<Token>, bool) {
     let bytes = src.as_bytes();
-    let line_of = |at: usize| {
-        bytes[..at.min(bytes.len())]
-            .iter()
-            .filter(|b| **b == b'\n')
-            .count()
-    };
+    // The newlines before `counted` are `line`: each is counted once.
+    let (mut line, mut counted) = (0, 0);
+    let mut closed = true;
     let mut out = Vec::new();
     let mut i = 0;
     let n = bytes.len();
@@ -115,7 +113,13 @@ fn tokens(src: &str) -> Vec<Token> {
         }
         if bytes[i..].starts_with(b"--") {
             i = match long_bracket(bytes, i + 2) {
-                Some(level) => long_close(bytes, i + 2, level).map_or(n, |at| at + level + 2),
+                Some(level) => match long_close(bytes, i + 2, level) {
+                    Some(at) => at + level + 2,
+                    None => {
+                        closed = false;
+                        n
+                    }
+                },
                 None => bytes[i..]
                     .iter()
                     .position(|b| *b == b'\n')
@@ -126,6 +130,7 @@ fn tokens(src: &str) -> Vec<Token> {
         let (tok, next) = if let Some(level) = long_bracket(bytes, i) {
             let start = i + level + 2;
             let end = long_close(bytes, start, level);
+            closed &= end.is_some();
             let text = String::from_utf8_lossy(&bytes[start..end.unwrap_or(n)]).into_owned();
             let tok = Tok::Str {
                 text,
@@ -148,6 +153,7 @@ fn tokens(src: &str) -> Vec<Token> {
             let next = if bytes.get(end) == Some(&c) {
                 end + 1
             } else {
+                closed = false;
                 end
             };
             (Tok::Str { text, escaped }, next)
@@ -169,18 +175,20 @@ fn tokens(src: &str) -> Vec<Token> {
             // outside a string is punctuation too.
             (Tok::P(c as char), i + 1)
         };
+        line += bytes[counted..i].iter().filter(|b| **b == b'\n').count();
+        counted = i;
         out.push(Token {
             tok,
-            line: line_of(i),
+            line,
             start: i,
             end: next,
         });
         i = next;
     }
-    out
+    (out, closed)
 }
 
-fn is_p(tokens: &[Token], at: usize, c: char) -> bool {
+pub(crate) fn is_p(tokens: &[Token], at: usize, c: char) -> bool {
     matches!(tokens.get(at), Some(Token { tok: Tok::P(p), .. }) if *p == c)
 }
 
@@ -210,16 +218,16 @@ fn skip_value(tokens: &[Token], mut i: usize) -> usize {
 /// A table constructor's entry: its key (`Some(None)` computed, `None`
 /// positional), its value, and the tokens it spans.
 #[derive(Debug, Clone)]
-struct Entry {
-    key: Option<Option<String>>,
+pub(crate) struct Entry {
+    pub(crate) key: Option<Option<String>>,
     value: Node,
-    first: usize,
+    pub(crate) first: usize,
     /// Just past its value.
-    end: usize,
+    pub(crate) end: usize,
 }
 
 #[derive(Debug, Clone)]
-enum Node {
+pub(crate) enum Node {
     Table(Vec<Entry>),
     /// A plain string literal.
     Str(String),
@@ -249,7 +257,7 @@ fn parse_value(tokens: &[Token], i: usize) -> (Node, usize) {
 }
 
 /// The table constructor at `i` (`{`), and the index after its `}`.
-fn parse_table(tokens: &[Token], mut i: usize) -> (Node, usize) {
+pub(crate) fn parse_table(tokens: &[Token], mut i: usize) -> (Node, usize) {
     let mut entries = Vec::new();
     i += 1;
     while i < tokens.len() && !is_p(tokens, i, '}') {
@@ -510,7 +518,7 @@ fn literal_value(tokens: &[Token], entry: &Entry) -> bool {
 
 /// The file of `src` (`file`), read into `scan`.
 fn read_calls(src: &str, file: &str, scan: &mut CustomScan) -> Vec<String> {
-    let tokens = tokens(src);
+    let (tokens, _) = lex(src);
     for i in 0..tokens.len() {
         if tokens[i].tok != Tok::Id("hl".into()) || !is_p(&tokens, i + 1, '.') {
             continue;

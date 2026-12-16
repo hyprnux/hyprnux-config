@@ -8,13 +8,15 @@
 //!
 //! The file is a Lua data file with literals only (the package's CONTRIBUTING.md,
 //! rule 9: the base loads it with an empty environment). This provider
-//! writes it in one fixed layout and reads back only that grammar: a
-//! `return { ... }` of strings, whole numbers and tables, `--` line comments,
-//! `name =` and `["text"] =` fields, double-quoted strings with the escapes
-//! `\\` and `\"`, numbers as plain digits (no sign, no point, no leading
-//! zero). Anything else, or a top-level field it does not know, is refused
-//! (`accepts` says no, the other operations fail): such a file is never
-//! overwritten.
+//! writes it in one fixed layout and reads back only that grammar, the strict
+//! reader: a `return { ... }` of strings, whole numbers and tables, `--` line
+//! comments, `name =` and `["text"] =` fields, double-quoted strings with the
+//! escapes `\\` and `\"`, numbers as plain digits (no sign, no point, no
+//! leading zero), and only Lua's own spaces between them. Anything else, or a
+//! top-level field it does not know, is refused (`accepts` says no, the other
+//! operations fail): such a file is never overwritten. The strict reader is
+//! the condition of every rewrite of the file, here and in the theme commands
+//! below.
 //!
 //! One key per entry:
 //!
@@ -85,66 +87,69 @@
 //!   is never replaced nor removed. It answers `{"changed":true}`, or
 //!   `{"changed":false}` when the file already had exactly that content;
 //! - `window-modes effective` ([`effective`]): for each of the two keys, the
-//!   value in force, its `origin` (`person`, `theme` or `default`) and what
-//!   each level carries (`null` for nothing);
+//!   value in force, its `origin` (`person`, `theme` or `default`), what
+//!   each level carries (`null` for nothing) and, only for a person's key
+//!   whose value is not read, `"unread":true`;
 //! - `window-modes person-clear` ([`person_clear`]): takes the two keys out of
 //!   the person's file, through the same edit the provider's `apply` makes,
 //!   and answers the values they had and whether they are still there
 //!   (`{"mode":"tiling","scrolling_peek":null,"kept":false}`, `null` for a key
 //!   that was not there). That answer is the only copy of the values: the
 //!   file is written before the command exits. Nothing is written when there
-//!   is nothing to take out or no file, nor when the file cannot be written
-//!   back whole: the answer then says `"kept":true`;
+//!   is nothing to take out or no file, nor when the file was written by hand
+//!   or cannot be written back whole: the answer then says `"kept":true`;
 //! - `window-modes person-restore` ([`person_restore`]): reads that same
 //!   object and puts each key back only while the person's file does not carry
 //!   it (a value the person set since wins), creating the file in the
-//!   provider's layout when there is none. It answers
-//!   `{"restored":["mode"]}`, the keys written.
+//!   provider's layout when there is none, and never rewriting a file written
+//!   by hand. It answers `{"restored":["mode"]}`, the keys written.
 //!
 //! # What a level holds never makes them fail
 //!
-//! The base is the only rule: `effective`, `person-clear`, `person-restore`
-//! and the copy of the general mode read the two levels as the base does
-//! (`lib/modes.lua`, `parse` and `parse_theme`), which never refuses a file:
-//! prudence there means degrading. Only their own input (a bad JSON object
-//! for `person-restore`), an unknown config folder and a write that fails are
-//! errors. To read what the base reads they take a wider grammar than the one
-//! this module writes: a `return` of one table of what a Lua constructor holds
-//! without running anything, however it is written (numbers with a sign, a
-//! fraction, an exponent or in hexadecimal, `true`, `false` and `nil`, strings
-//! in either quote, short and long comments, keys in brackets). Then:
+//! The base is the rule, and it runs a data file as Lua, which this module
+//! never does: no reader written here follows it (`40 + 4`, `"til" .. "ing"`).
+//! What matters to the program that applies a theme is where a key comes from:
+//! a key the person's file carries masks the theme level. So `effective`,
+//! `person-clear`, `person-restore` and the copy of the general mode read the
+//! two levels with the token scanner of the pointing pages
+//! ([`crate::pointing::custom`]), never refuse a file (prudence there means
+//! degrading) and fail only on their own input (a bad JSON object for
+//! `person-restore`), an unknown config folder and a write that fails.
 //!
-//! - a key of the person's file with a value the base does not take counts as
-//!   the base takes it ([`base_mode`], [`base_peek`]): a mode that is not one,
-//!   or not a text, is `tiling`; a peek below 0 is 0, one above 120 is 120, a fraction
-//!   is rounded (`56.5` is 57), and anything that is not a number (a text,
-//!   `true`, a table) is 44. The key still masks the theme level, and that
-//!   value is what `effective` reports, what `person-clear` answers and what
-//!   `person-restore` finds in place; a key written twice is the last one, as
-//!   in a Lua table, and one written `nil` is not there;
+//! A level counts as a file when it is `return`, one table `{ ... }`, an
+//! optional `;` and nothing else, comments aside, and it is at most 1 MiB,
+//! with braces nested at most 50 deep, every string and long comment closed
+//! and no byte Lua has no use for outside a string or a comment (a no-break
+//! space, say). Any other text counts as no file: the theme level applies in
+//! full, `effective` reports nothing for the person, `person-clear` answers
+//! `null` for both keys, `person-restore` restores nothing, and the file is
+//! left as it is. Only the first level of the table counts: a key is written
+//! `name =` or `["name"] =`, the last one wins, and a computed key, a position
+//! and a key that is not `mode` or `scrolling_peek` are ignored, whatever
+//! their value. Then:
+//!
+//! - a key of the person's file masks the theme level whatever its value, and
+//!   `nil` alone takes it out again (the key is not there). A value that is a
+//!   string in quotes without a backslash, a decimal number (one `-` before it
+//!   makes it negative), `true`, `false` or a table is read, and is what the
+//!   base makes of it ([`person_mode`], [`person_peek`]): a mode that is not
+//!   one is `tiling`; a peek below 0 is 0, one above 120 is 120, a fraction
+//!   is rounded (`56.5` is 57), and anything that is not a number is 44. Any
+//!   other value (an expression, a call, a name, a hexadecimal number, a
+//!   string with a backslash or in long brackets) is not read: the key is
+//!   there, with the base's own value, and `effective` says `"unread":true`;
 //! - a key of the theme level counts only with a good value (`parse_theme`):
 //!   a mode that is one, a whole number from 0 to 120 (`32.0` is one). Any other
-//!   value is ignored, nothing is bounded or rounded, and the base's own value
-//!   applies. A key the base does not know is ignored whatever its value
-//!   (`true`, `nil`, `-1`, `1.5`, a text, a table empty or nested, a position),
-//!   and never costs the keys that are good;
-//! - a file the base does not load (not a `return` of one table, a syntax
-//!   error, a call, an index) counts as no file, and so does one this module
-//!   does not read (over 1 MiB, tables nested over 50 deep, or something Lua
-//!   would run, such as `2 * 16`, a statement before the `return`, or an
-//!   operator): the theme level applies in full, `effective` reports nothing
-//!   for the person, `person-clear` answers `null` for both keys, `person-restore`
-//!   restores nothing, and the file is left as it is. These are the only
-//!   places where this module and the base can disagree: a file the base
-//!   loads that holds nothing but literals never lands there;
-//! - the person's file is written back only in the provider's layout: a file
-//!   that cannot be written back whole (a field this module does not know, a
-//!   bad workspace or class, a value outside the grammar above, any key twice
-//!   but the two shared ones, bytes that are not UTF-8) is never rewritten.
-//!   `person-clear` still answers the values it reads there, with `"kept":true`,
+//!   value, one not read included, is ignored as if the key were not there:
+//!   nothing is bounded or rounded, and the base's own value applies;
+//! - `person-clear` and `person-restore` never rewrite a file written by hand
+//!   (its first line is not Settings' own, [`HEADER`]), nor a file the strict
+//!   reader does not read whole, nor a person's key whose value is not read.
+//!   `person-clear` then answers the values it reads, with `"kept":true`,
 //!   because they still mask the theme level; `person-restore` restores
 //!   nothing;
-//! - the copy of the general mode is the `mode` that `effective` reports.
+//! - the copy of the general mode is the `mode` that `effective` reports, and
+//!   leaves the store as it is while that mode is not read.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -154,6 +159,7 @@ use hyprnux_settings_provider::{Accepted, Edit, ErrorCode, Handler, Hello, Op, W
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::pointing::custom::{is_p, lex, parse_table, Entry, Node, Tok, Token};
 use crate::update::{update_file, FileWriter, UpdateError, Updated, MAX_FILE_BYTES};
 
 /// The format id of `window-modes.lua`.
@@ -226,56 +232,6 @@ fn valid_peek(n: u64) -> Option<u32> {
     u32::try_from(n).ok().filter(|n| *n <= PEEK_MAX)
 }
 
-/// The general mode the base makes of the `mode` of the person's file
-/// (`lib/modes.lua`, `parse`): the mode it says, else [`DEFAULT_MODE`].
-fn base_mode(lit: &Lit) -> String {
-    match lit {
-        Lit::Str(text) if valid_mode(text) => text.clone(),
-        _ => DEFAULT_MODE.to_string(),
-    }
-}
-
-/// The value of a number literal, whichever way it is written.
-fn number_of(lit: &Lit) -> Option<f64> {
-    match lit {
-        Lit::Int(n) => Some(*n as f64),
-        Lit::Num(v) => Some(*v),
-        _ => None,
-    }
-}
-
-/// The peek the base makes of the `scrolling_peek` of the person's file
-/// (`parse`): a number below 0 is 0, one above [`PEEK_MAX`] is [`PEEK_MAX`],
-/// any other is rounded (`math.floor(v + 0.5)`), and anything that is not a
-/// number is [`PEEK_DEFAULT`].
-fn base_peek(lit: &Lit) -> u32 {
-    match number_of(lit) {
-        None => PEEK_DEFAULT,
-        Some(v) if v.is_nan() => PEEK_DEFAULT,
-        Some(v) if v < 0.0 => 0,
-        Some(v) if v > f64::from(PEEK_MAX) => PEEK_MAX,
-        Some(v) => (v + 0.5).floor() as u32,
-    }
-}
-
-/// The mode the base takes from the `mode` of the theme level
-/// (`parse_theme`): the mode it says, and nothing for any other value (the
-/// key is ignored, never bounded).
-fn theme_mode(lit: &Lit) -> Option<String> {
-    match lit {
-        Lit::Str(text) if valid_mode(text) => Some(text.clone()),
-        _ => None,
-    }
-}
-
-/// The peek the base takes from the `scrolling_peek` of the theme level
-/// (`parse_theme`): a whole number from 0 to [`PEEK_MAX`], written however
-/// (`32.0` is one), and nothing for any other value.
-fn theme_peek(lit: &Lit) -> Option<u32> {
-    let v = number_of(lit)?;
-    ((0.0..=f64::from(PEEK_MAX)).contains(&v) && v == v.floor()).then_some(v as u32)
-}
-
 /// A workspace number written plainly (`7`, never `07` or `+7`), 1 to 99.
 fn workspace_number(text: &str) -> Option<u32> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) || text.starts_with('0') {
@@ -285,38 +241,25 @@ fn workspace_number(text: &str) -> Option<u32> {
     (1..=WORKSPACE_MAX).contains(&n).then_some(n)
 }
 
-// ---------------------------------------------------------------- the reader
+// ------------------------------------------------------------ the strict reader
 
 /// A literal of the file's grammar.
 #[derive(Debug, PartialEq)]
 enum Lit {
     Str(String),
-    /// Plain digits: no sign, no point, no leading zero, at most nine of them
-    /// (what the strict reader gives for a number).
+    /// Plain digits: no sign, no point, no leading zero, at most nine of them.
     Int(u64),
-    /// Fields in order: the name or `["text"]` key (`None` for a position or
-    /// a key that is no text) and the value.
+    /// Fields in order: the name or `["text"]` key (`None` for a position) and
+    /// the value.
     Table(Vec<(Option<String>, Lit)>),
-    /// Any number Lua reads (the loose reader's): `-3`, `56.5`, `1e3`, `0x10`.
-    Num(f64),
-    /// `true` or `false` (the loose reader's): a value the key carries, that
-    /// is neither a mode nor a number.
-    Bool,
-    /// `nil` (the loose reader's): in a Lua table constructor it takes the key
-    /// out again, so the key is not there.
-    Nil,
 }
+
+/// The deepest table the strict reader reads.
+const MAX_TABLE_DEPTH: usize = 3;
 
 struct Reader {
     chars: Vec<char>,
     at: usize,
-    /// The loose grammar ([`Reader::loose`]).
-    loose: bool,
-    /// The strict grammar but for the two keys the theme level shares
-    /// ([`Reader::shared`]).
-    shared: bool,
-    /// The deepest table that is read.
-    max_depth: usize,
 }
 
 type Parsed<T> = Result<T, String>;
@@ -328,90 +271,31 @@ impl Reader {
         Self {
             chars: text.chars().collect(),
             at: 0,
-            loose: false,
-            shared: false,
-            max_depth: 3,
         }
-    }
-
-    /// [`Reader::new`] for a file that is rewritten with the two keys the
-    /// theme level shares taken out or normalized: those two are read as
-    /// loosely as the base reads them, whatever they hold, since they are
-    /// never written back as they stand.
-    fn shared(text: &str) -> Self {
-        Self {
-            shared: true,
-            ..Self::new(text)
-        }
-    }
-
-    /// For a file that is only read, where the base is the rule: a `return` of
-    /// one table of what a Lua constructor holds without running anything. Any
-    /// number (a sign, a fraction, an exponent, hexadecimal), `true`, `false`
-    /// and `nil`, strings in either quote with every escape, long strings,
-    /// `--` comments short and long, keys written in brackets with any
-    /// literal, a `;` after the table, and tables up to 50 deep. A name alone
-    /// is nil (a global of the empty environment the file runs in; `_ENV` is
-    /// that environment, an empty table); a call, an
-    /// index or an operator is refused (the base would run it, this module
-    /// does not).
-    fn loose(text: &str) -> Self {
-        let mut reader = Self {
-            loose: true,
-            max_depth: 50,
-            ..Self::new(text)
-        };
-        // What `loadfile` skips at the start: a byte order mark, then a line
-        // that begins with `#`.
-        if reader.peek() == Some('\u{feff}') {
-            reader.at += 1;
-        }
-        if reader.peek() == Some('#') {
-            while !matches!(reader.peek(), None | Some('\n')) {
-                reader.at += 1;
-            }
-        }
-        reader
     }
 
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).copied()
     }
 
-    /// Spaces, line breaks and `--` comments. The strict reader refuses a long
-    /// comment (`--[[`), the loose one reads it as Lua does.
+    /// Spaces, line breaks and `--` line comments: only Lua's own six spaces
+    /// (a no-break space is none, Lua refuses it). A long comment (`--[[`) is
+    /// refused.
     fn skip(&mut self) -> Parsed<()> {
         loop {
             match self.peek() {
-                Some(c) if self.is_space(c) => self.at += 1,
+                Some(' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c') => self.at += 1,
                 Some('-') if self.chars.get(self.at + 1) == Some(&'-') => {
                     if self.chars.get(self.at + 2) == Some(&'[') {
-                        if !self.loose {
-                            return Err("a long comment is not read".into());
-                        }
-                        self.at += 2;
-                        if self.long_bracket()?.is_some() {
-                            continue;
-                        }
-                    } else {
-                        self.at += 2;
+                        return Err("a long comment is not read".into());
                     }
+                    self.at += 2;
                     while !matches!(self.peek(), None | Some('\n')) {
                         self.at += 1;
                     }
                 }
                 _ => return Ok(()),
             }
-        }
-    }
-
-    /// Whether `c` is a space: Lua's own six for the loose reader, any
-    /// Unicode space for the strict one.
-    fn is_space(&self, c: char) -> bool {
-        if self.loose {
-            matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
-        } else {
-            c.is_whitespace()
         }
     }
 
@@ -481,250 +365,15 @@ impl Reader {
             .map_err(|_| "a number is written as plain digits".into())
     }
 
-    /// A short string in either quote, with the escapes Lua has.
-    fn quoted(&mut self, quote: char) -> Parsed<String> {
-        self.at += 1;
-        let mut out = String::new();
-        loop {
-            match self.peek() {
-                None | Some('\n') => return Err("a string is not closed".into()),
-                Some(c) if c == quote => {
-                    self.at += 1;
-                    return Ok(out);
-                }
-                Some('\\') => {
-                    self.at += 1;
-                    self.escape(&mut out)?;
-                }
-                Some(c) => {
-                    out.push(c);
-                    self.at += 1;
-                }
-            }
-        }
-    }
-
-    /// What follows a backslash in a short string: one of Lua's escapes.
-    fn escape(&mut self, out: &mut String) -> Parsed<()> {
-        let Some(c) = self.peek() else {
-            return Err("a string is not closed".into());
-        };
-        self.at += 1;
-        match c {
-            'a' => out.push('\x07'),
-            'b' => out.push('\x08'),
-            'f' => out.push('\x0c'),
-            'n' => out.push('\n'),
-            'r' => out.push('\r'),
-            't' => out.push('\t'),
-            'v' => out.push('\x0b'),
-            '\\' | '"' | '\'' => out.push(c),
-            // A backslash before a line break is that line break.
-            '\n' | '\r' => {
-                out.push('\n');
-                if matches!(self.peek(), Some('\n' | '\r')) && self.peek() != Some(c) {
-                    self.at += 1;
-                }
-            }
-            'z' => {
-                while matches!(self.peek(), Some(c) if self.is_space(c)) {
-                    self.at += 1;
-                }
-            }
-            'x' => {
-                let digits: Vec<u32> = self
-                    .chars
-                    .iter()
-                    .skip(self.at)
-                    .take(2)
-                    .map_while(|c| c.to_digit(16))
-                    .collect();
-                let &[high, low] = digits.as_slice() else {
-                    return Err("a \\x escape takes two hexadecimal digits".into());
-                };
-                self.at += 2;
-                out.push(char::from(u8::try_from(high * 16 + low).unwrap_or(0)));
-            }
-            'u' => {
-                if self.peek() != Some('{') {
-                    return Err("a \\u escape is \\u{hexadecimal digits}".into());
-                }
-                self.at += 1;
-                let start = self.at;
-                while matches!(self.peek(), Some(c) if c.is_ascii_hexdigit()) {
-                    self.at += 1;
-                }
-                let digits: String = self.chars[start..self.at].iter().collect();
-                let code = u32::from_str_radix(&digits, 16)
-                    .map_err(|_| "a \\u escape takes hexadecimal digits")?;
-                if self.peek() != Some('}') {
-                    return Err("a \\u escape is \\u{hexadecimal digits}".into());
-                }
-                self.at += 1;
-                out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
-            }
-            d if d.is_ascii_digit() => {
-                let mut code = d.to_digit(10).unwrap_or(0);
-                for _ in 0..2 {
-                    match self.peek().and_then(|c| c.to_digit(10)) {
-                        Some(next) => {
-                            code = code * 10 + next;
-                            self.at += 1;
-                        }
-                        None => break,
-                    }
-                }
-                let byte = u8::try_from(code).map_err(|_| "a decimal escape is at most 255")?;
-                out.push(char::from(byte));
-            }
-            _ => return Err("not an escape of a Lua string".into()),
-        }
-        Ok(())
-    }
-
-    /// The level of a long bracket opening at the cursor (`[[` is level 0,
-    /// `[==[` level 2), `None` when the cursor is not at one.
-    fn long_level(&self) -> Option<usize> {
-        if self.peek() != Some('[') {
-            return None;
-        }
-        let level = self.chars[self.at + 1..]
-            .iter()
-            .take_while(|c| **c == '=')
-            .count();
-        (self.chars.get(self.at + 1 + level) == Some(&'[')).then_some(level)
-    }
-
-    /// A long string or comment (`[[ ... ]]`, `[==[ ... ]==]`) at the cursor:
-    /// its text (a line break right after the opening is not part of it), or
-    /// `None` with the cursor where it was when there is none.
-    fn long_bracket(&mut self) -> Parsed<Option<String>> {
-        let Some(level) = self.long_level() else {
-            return Ok(None);
-        };
-        self.at += level + 2;
-        if self.peek() == Some('\r') {
-            self.at += 1;
-        }
-        if self.peek() == Some('\n') {
-            self.at += 1;
-        }
-        let close: Vec<char> = std::iter::once(']')
-            .chain(std::iter::repeat_n('=', level))
-            .chain(std::iter::once(']'))
-            .collect();
-        let start = self.at;
-        while self.at + close.len() <= self.chars.len() {
-            if self.chars[self.at..self.at + close.len()] == close[..] {
-                let text = self.chars[start..self.at].iter().collect();
-                self.at += close.len();
-                return Ok(Some(text));
-            }
-            self.at += 1;
-        }
-        Err("a long bracket is not closed".into())
-    }
-
-    /// A number as Lua reads one, with the minus sign that makes it negative.
-    fn numeral(&mut self) -> Parsed<f64> {
-        let negative = self.peek() == Some('-');
-        if negative {
-            self.at += 1;
-            self.skip()?;
-        }
-        let start = self.at;
-        let hex =
-            self.peek() == Some('0') && matches!(self.chars.get(self.at + 1), Some('x' | 'X'));
-        let exponent = if hex { ['p', 'P'] } else { ['e', 'E'] };
-        if hex {
-            self.at += 2;
-        }
-        loop {
-            match self.peek() {
-                Some(c) if exponent.contains(&c) => {
-                    self.at += 1;
-                    if matches!(self.peek(), Some('+' | '-')) {
-                        self.at += 1;
-                    }
-                }
-                Some(c) if c.is_ascii_hexdigit() || c == '.' => self.at += 1,
-                _ => break,
-            }
-        }
-        if matches!(self.peek(), Some(c) if c.is_ascii_alphabetic() || c == '_') {
-            return Err("a malformed number".into());
-        }
-        let token: String = self.chars[start..self.at].iter().collect();
-        let value = lua_number(&token).ok_or("a malformed number")?;
-        Ok(if negative { -value } else { value })
-    }
-
     fn value(&mut self, depth: usize) -> Parsed<Lit> {
         self.skip()?;
-        if self.loose {
-            return self.loose_value(depth);
-        }
         match self.peek() {
             Some('"') => Ok(Lit::Str(self.string()?)),
             Some(c) if c.is_ascii_digit() => Ok(Lit::Int(self.number()?)),
-            Some('{') if depth < self.max_depth => self.table(depth),
+            Some('{') if depth < MAX_TABLE_DEPTH => self.table(depth),
             Some('{') => Err("tables are nested too deep".into()),
             _ => Err("expected a string, a number or a table".into()),
         }
-    }
-
-    /// [`Reader::value`] for the loose grammar.
-    fn loose_value(&mut self, depth: usize) -> Parsed<Lit> {
-        match self.peek() {
-            Some(quote @ ('"' | '\'')) => Ok(Lit::Str(self.quoted(quote)?)),
-            Some('[') => match self.long_bracket()? {
-                Some(text) => Ok(Lit::Str(text)),
-                None => Err("expected a value".into()),
-            },
-            Some('{') if depth < self.max_depth => self.table(depth),
-            Some('{') => Err("tables are nested too deep".into()),
-            Some(c) if c.is_ascii_digit() || c == '.' || c == '-' => Ok(Lit::Num(self.numeral()?)),
-            Some(c) if c.is_ascii_alphabetic() || c == '_' => {
-                let name = self.word();
-                match name.as_str() {
-                    "true" | "false" => Ok(Lit::Bool),
-                    "nil" => Ok(Lit::Nil),
-                    _ if RESERVED.contains(&name.as_str()) => {
-                        Err(format!("{name}: a reserved word"))
-                    }
-                    _ => {
-                        // A name is a global of the empty environment the file
-                        // runs in, so nil (`_ENV` is that environment, an empty
-                        // table), as long as nothing follows that Lua would run
-                        // (a call, an index, an operator).
-                        self.skip()?;
-                        if matches!(self.peek(), Some(',' | ';' | '}')) {
-                            Ok(if name == "_ENV" {
-                                Lit::Table(Vec::new())
-                            } else {
-                                Lit::Nil
-                            })
-                        } else {
-                            Err(format!("{name}: only a name alone is read"))
-                        }
-                    }
-                }
-            }
-            _ => Err("expected a value".into()),
-        }
-    }
-
-    /// Whether the name just read, in a table, starts a value in a position
-    /// (`true`, `nil`, a global of the empty environment) instead of naming a
-    /// field: it is not followed by a single `=`. A reserved word followed by
-    /// one is a syntax error.
-    fn is_a_value(&mut self, name: &str) -> Parsed<bool> {
-        self.skip()?;
-        let named = self.peek() == Some('=') && self.chars.get(self.at + 1) != Some(&'=');
-        if named && (RESERVED.contains(&name) || matches!(name, "true" | "false" | "nil")) {
-            return Err(format!("{name}: a reserved word"));
-        }
-        Ok(!named)
     }
 
     fn table(&mut self, depth: usize) -> Parsed<Lit> {
@@ -737,29 +386,19 @@ impl Reader {
                     self.at += 1;
                     return Ok(Lit::Table(fields));
                 }
-                Some('[') if !(self.loose && self.long_level().is_some()) => {
+                Some('[') => {
                     self.at += 1;
-                    let key = if self.loose {
-                        self.loose_key(depth)?
-                    } else {
-                        Some(self.string()?)
-                    };
+                    let key = self.string()?;
                     self.eat(']')?;
                     self.eat('=')?;
-                    let value = self.field_value(depth, key.as_deref())?;
-                    fields.push((key, value));
+                    let value = self.value(depth + 1)?;
+                    fields.push((Some(key), value));
                 }
                 Some(c) if c.is_ascii_alphabetic() || c == '_' => {
-                    let start = self.at;
                     let name = self.word();
-                    if self.loose && self.is_a_value(&name)? {
-                        self.at = start;
-                        fields.push((None, self.value(depth + 1)?));
-                    } else {
-                        self.eat('=')?;
-                        let value = self.field_value(depth, Some(&name))?;
-                        fields.push((Some(name), value));
-                    }
+                    self.eat('=')?;
+                    let value = self.value(depth + 1)?;
+                    fields.push((Some(name), value));
                 }
                 Some(_) => fields.push((None, self.value(depth + 1)?)),
                 None => return Err("a table is not closed".into()),
@@ -773,31 +412,6 @@ impl Reader {
         }
     }
 
-    /// The value of a field of the table at `depth`: read as the reader reads,
-    /// except by a [`Reader::shared`], which reads the two keys of the top
-    /// table that the theme level shares as loosely as the base does.
-    fn field_value(&mut self, depth: usize, key: Option<&str>) -> Parsed<Lit> {
-        if depth == 0 && self.shared && matches!(key, Some("mode" | "scrolling_peek")) {
-            self.loose = true;
-            let value = self.value(depth + 1);
-            self.loose = false;
-            return value;
-        }
-        self.value(depth + 1)
-    }
-
-    /// The key written in brackets, after the `[`, in the loose grammar: its
-    /// text when it is a string, `None` for any other literal (a number or a
-    /// table is a key as well, none this module looks for). A `nil` key is an
-    /// error in Lua, as it is here.
-    fn loose_key(&mut self, depth: usize) -> Parsed<Option<String>> {
-        match self.value(depth + 1)? {
-            Lit::Str(text) => Ok(Some(text)),
-            Lit::Nil => Err("a table index is nil".into()),
-            _ => Ok(None),
-        }
-    }
-
     fn file(mut self) -> Parsed<Lit> {
         self.skip()?;
         if self.word() != "return" {
@@ -805,10 +419,6 @@ impl Reader {
         }
         let table = self.value(0)?;
         self.skip()?;
-        if self.loose && self.peek() == Some(';') {
-            self.at += 1;
-            self.skip()?;
-        }
         if self.peek().is_some() {
             return Err("nothing may follow the table".into());
         }
@@ -819,53 +429,6 @@ impl Reader {
     }
 }
 
-/// Lua's reserved words that are not values: none is a field name.
-const RESERVED: [&str; 19] = [
-    "and", "break", "do", "else", "elseif", "end", "for", "function", "goto", "if", "in", "local",
-    "not", "or", "repeat", "return", "then", "until", "while",
-];
-
-/// The value of a Lua numeral (`token` is its text without a sign): decimal
-/// integers and floats, hexadecimal integers (they wrap around at 64 bits, as
-/// Lua 5.4 makes them) and hexadecimal floats. `None` for a malformed one.
-fn lua_number(token: &str) -> Option<f64> {
-    let Some(hex) = token
-        .strip_prefix("0x")
-        .or_else(|| token.strip_prefix("0X"))
-    else {
-        // Decimal: only digits, a point and an exponent can be here.
-        return token.parse::<f64>().ok().filter(|v| !v.is_nan());
-    };
-    let (mantissa, exponent) = match hex.split_once(['p', 'P']) {
-        Some((mantissa, exponent)) => (mantissa, Some(exponent.parse::<i32>().ok()?)),
-        None => (hex, None),
-    };
-    let (whole, fraction) = match mantissa.split_once('.') {
-        Some((whole, fraction)) => (whole, Some(fraction)),
-        None => (mantissa, None),
-    };
-    if whole.is_empty() && fraction.is_none_or(str::is_empty) {
-        return None;
-    }
-    if fraction.is_none() && exponent.is_none() {
-        let wrapped = whole.chars().try_fold(0u64, |acc, c| {
-            c.to_digit(16)
-                .map(|digit| acc.wrapping_mul(16).wrapping_add(u64::from(digit)))
-        })?;
-        return Some(wrapped as i64 as f64);
-    }
-    let mut value = 0.0_f64;
-    for c in whole.chars() {
-        value = value * 16.0 + f64::from(c.to_digit(16)?);
-    }
-    let mut scale = 1.0 / 16.0;
-    for c in fraction.unwrap_or("").chars() {
-        value += f64::from(c.to_digit(16)?) * scale;
-        scale /= 16.0;
-    }
-    Some(value * 2.0_f64.powi(exponent.unwrap_or(0)))
-}
-
 fn as_str(lit: &Lit, what: &str) -> Parsed<String> {
     match lit {
         Lit::Str(s) => Ok(s.clone()),
@@ -874,28 +437,14 @@ fn as_str(lit: &Lit, what: &str) -> Parsed<String> {
 }
 
 impl Modes {
-    /// What `bytes` hold (`None`: no file yet, the empty one).
+    /// What `bytes` hold (`None`: no file yet, the empty one), read by the
+    /// strict reader: a file that this reads can be written back whole.
     fn read(bytes: Option<&[u8]>) -> Parsed<Self> {
-        Self::read_with(bytes, false)
-    }
-
-    /// [`Modes::read`], and with `lenient` the two keys the theme level shares
-    /// are read as the base reads them ([`base_mode`], [`base_peek`]): in any
-    /// form the base takes (a fraction, a sign, `true`, a table), a wrong value
-    /// is the one the base makes of it, `nil` is no key, and they may be
-    /// written twice, the last one counting. Everything else is as strict as
-    /// ever, so a file that this reads can be written back whole.
-    fn read_with(bytes: Option<&[u8]>, lenient: bool) -> Parsed<Self> {
         let Some(bytes) = bytes else {
             return Ok(Self::default());
         };
         let text = std::str::from_utf8(bytes).map_err(|_| "window-modes.lua is not UTF-8")?;
-        let reader = if lenient {
-            Reader::shared(text)
-        } else {
-            Reader::new(text)
-        };
-        let Lit::Table(fields) = reader
+        let Lit::Table(fields) = Reader::new(text)
             .file()
             .map_err(|e| format!("window-modes.lua is not readable: {e}"))?
         else {
@@ -907,16 +456,11 @@ impl Modes {
             let key = key
                 .as_deref()
                 .ok_or("window-modes.lua: a position in the top table")?;
-            let shared = lenient && matches!(key, "mode" | "scrolling_peek");
-            if !shared && seen.contains(&key) {
+            if seen.contains(&key) {
                 return Err(format!("window-modes.lua: {key} twice"));
             }
             seen.push(key);
             match (key, lit) {
-                ("mode", Lit::Nil) if lenient => out.mode = None,
-                ("scrolling_peek", Lit::Nil) if lenient => out.peek = None,
-                ("mode", lit) if lenient => out.mode = Some(base_mode(lit)),
-                ("scrolling_peek", lit) if lenient => out.peek = Some(base_peek(lit)),
                 ("mode", lit) => {
                     let mode = as_str(lit, "mode")?;
                     if !valid_mode(&mode) {
@@ -1257,7 +801,8 @@ fn store_with_mode(text: Option<&str>, mode: &str) -> Result<Option<String>, Cop
 }
 
 /// What [`copy_general_mode`] and [`sync_store`] did: `word` is `written`
-/// (the store changed), `unchanged` (it already said it), `noSession` (not in
+/// (the store changed), `unchanged` (it already said it, or the mode is not
+/// read), `noSession` (not in
 /// a Hyprland session: nothing is copied), `invalidStore` (`hyprland.json` is
 /// not a JSON object: left alone), `noFile` (only [`sync_store`]: there is
 /// neither a `window-modes.lua` nor a theme level, so nothing is done) or
@@ -1295,17 +840,22 @@ fn store_file(home: &Path) -> PathBuf {
 /// folder `home`, or the theme level under the state folder `state`, `None`:
 /// no such folder is known, whatever the file holds), and the general mode in
 /// force: the one `effective` reports, the person's file first, then the theme
-/// level, then [`DEFAULT_MODE`].
-fn read_mode(home: &Path, state: Option<&Path>) -> (bool, String) {
+/// level, then [`DEFAULT_MODE`]; `None` while the person's `mode` is not read.
+fn read_mode(home: &Path, state: Option<&Path>) -> (bool, Option<String>) {
     // Only a path that is not there is not a file: one that cannot be looked at is.
     let there = |path: &Path| path.try_exists().unwrap_or(true);
     let exists = there(&modes_file(home)) || state.is_some_and(|state| there(&theme_file(state)));
-    (exists, effective_with(home, state).mode.value)
+    let mode = effective_with(home, state).mode;
+    (exists, (!mode.unread).then_some(mode.value))
 }
 
 /// Puts `mode` into the store under the config folder `home`, through the
-/// `writer` that may write there.
-fn write_mode(writer: FileWriter, home: &Path, mode: &str) -> Copied {
+/// `writer` that may write there; no mode (not read) leaves the store as it
+/// is.
+fn write_mode(writer: FileWriter, home: &Path, mode: Option<&str>) -> Copied {
+    let Some(mode) = mode else {
+        return Copied::of("unchanged");
+    };
     let written = update_file(writer, &store_file(home), true, |text| {
         store_with_mode(text, mode)
     });
@@ -1320,7 +870,7 @@ fn write_mode(writer: FileWriter, home: &Path, mode: &str) -> Copied {
 /// [`copy_general_mode`] over its places: the config folder `home`, the state
 /// folder `state` (the theme level) and the `writer` that may write there.
 fn copy_with_theme(writer: FileWriter, home: &Path, state: Option<&Path>) -> Copied {
-    write_mode(writer, home, &read_mode(home, state).1)
+    write_mode(writer, home, read_mode(home, state).1.as_deref())
 }
 
 /// [`copy_with_theme`] without a theme level.
@@ -1335,7 +885,7 @@ fn copy_with(writer: FileWriter, home: &Path) -> Copied {
 fn sync_store_with_theme(writer: FileWriter, home: &Path, state: Option<&Path>) -> Copied {
     match read_mode(home, state) {
         (false, _) => Copied::of("noFile"),
-        (true, mode) => write_mode(writer, home, &mode),
+        (true, mode) => write_mode(writer, home, mode.as_deref()),
     }
 }
 
@@ -1366,9 +916,10 @@ fn copy_in_session(
 /// reports, so the base, the command and the copy say the same thing for any
 /// file. Every run, whatever the save changed, so the copy is true after any
 /// of them. A level that says no valid mode gives [`DEFAULT_MODE`], a level
-/// this module cannot read counts as no level, and a store that is not a JSON
-/// object is left alone. Outside a Hyprland session nothing is copied (the
-/// data files are the session's).
+/// this module cannot read counts as no level, a person's `mode` it does not
+/// read leaves the store as it is (`unchanged`), and a store that is not a
+/// JSON object is left alone. Outside a Hyprland session nothing is copied
+/// (the data files are the session's).
 pub fn copy_general_mode(session: &crate::input_session::InputSession) -> Copied {
     copy_in_session(session, copy_with_theme)
 }
@@ -1612,48 +1163,213 @@ impl Keys {
         text
     }
 
-    /// What a person's file carries of the two keys, as the base reads them
-    /// (`parse`: [`base_mode`], [`base_peek`]): a key with a wrong value is
-    /// there all the same, with the value the base makes of it, and a key
-    /// written twice is the last one, as in a Lua table. A text that is not a
-    /// table the loose reader reads carries nothing, as for a loader that
-    /// refuses it.
-    fn from_person_text(text: &str) -> Self {
-        let Ok(Lit::Table(fields)) = Reader::loose(text).file() else {
-            return Self::default();
-        };
-        Self {
-            mode: last_of(&fields, "mode").map(base_mode),
-            scrolling_peek: last_of(&fields, "scrolling_peek").map(base_peek),
-        }
-    }
-
     /// What a theme level's text holds, as the base reads it (`parse_theme`):
     /// each of the two keys when its last occurrence has a good value. A key
-    /// with a wrong value is ignored (nothing is bounded or rounded), so is
-    /// any other key, whatever its value looks like, and a text that is not a
-    /// table the loose reader reads holds nothing.
+    /// with a wrong value or one that is not read is ignored (nothing is
+    /// bounded or rounded), so is any other key, whatever its value looks
+    /// like, and a text that is no file holds nothing.
     fn from_theme_text(text: &str) -> Self {
-        let Ok(Lit::Table(fields)) = Reader::loose(text).file() else {
+        let Some(level) = read_level(text) else {
             return Self::default();
         };
         Self {
-            mode: last_of(&fields, "mode").and_then(theme_mode),
-            scrolling_peek: last_of(&fields, "scrolling_peek").and_then(theme_peek),
+            mode: level.mode.as_ref().and_then(theme_mode),
+            scrolling_peek: level.peek.as_ref().and_then(theme_peek),
         }
     }
 }
 
-/// The value of the last field of a table named `name`, which is the one a Lua
-/// table constructor keeps, and nothing when that one is `nil` (it takes the
-/// key out again).
-fn last_of<'a>(fields: &'a [(Option<String>, Lit)], name: &str) -> Option<&'a Lit> {
-    fields
-        .iter()
-        .rev()
-        .find(|(key, _)| key.as_deref() == Some(name))
-        .map(|(_, lit)| lit)
-        .filter(|lit| **lit != Lit::Nil)
+/// What the person's file carries of the two keys: the values the base makes
+/// of them ([`person_mode`], [`person_peek`]) and which of them were not read
+/// (`keys` then has the base's own value for it, and the key masks the theme
+/// level all the same).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Person {
+    keys: Keys,
+    mode_unread: bool,
+    peek_unread: bool,
+}
+
+impl Person {
+    /// A text that is no file carries nothing (module doc).
+    fn of_text(text: &str) -> Self {
+        let Some(level) = read_level(text) else {
+            return Self::default();
+        };
+        Self {
+            keys: Keys {
+                mode: level.mode.as_ref().map(person_mode),
+                scrolling_peek: level.peek.as_ref().map(person_peek),
+            },
+            mode_unread: level.mode == Some(Said::Unread),
+            peek_unread: level.peek == Some(Said::Unread),
+        }
+    }
+}
+
+// ------------------------------------------------------------ the levels' reader
+
+/// The most braces open at once in a level's file: a file nested deeper counts
+/// as no file (the scanner reads nested tables by recursion).
+const MAX_BRACES: usize = 50;
+
+/// What a level's file says of one of the two keys, as far as the scanner
+/// reads it.
+#[derive(Debug, Clone, PartialEq)]
+enum Said {
+    /// A string in quotes with no backslash in it.
+    Text(String),
+    /// A decimal number, its minus sign applied.
+    Number(f64),
+    /// `true`, `false` or a table: a value that is neither a mode nor a number.
+    Other,
+    /// Anything else (a name, an expression, a call, a hexadecimal number, a
+    /// string with a backslash or in long brackets): the key is there, with no
+    /// value that is read.
+    Unread,
+}
+
+/// The two keys of a level's file; `None` for a key that is not there.
+#[derive(Debug, Default)]
+struct Level {
+    mode: Option<Said>,
+    peek: Option<Said>,
+}
+
+/// The two keys of the level whose text is `text` (module doc): `return`, one
+/// table, an optional `;` and nothing else, the first level of the table
+/// only, the last occurrence of a key winning. `None` for any other text,
+/// which counts as no file.
+fn read_level(text: &str) -> Option<Level> {
+    let (tokens, closed) = lex(text);
+    let mut open = 0_usize;
+    let plain = closed
+        && tokens.iter().all(|token| match token.tok {
+            Tok::P('{') => {
+                open += 1;
+                open <= MAX_BRACES
+            }
+            Tok::P('}') => {
+                open = open.saturating_sub(1);
+                true
+            }
+            // Lua has no use for any other byte outside a string or a comment.
+            Tok::P(c) => c.is_ascii_punctuation(),
+            _ => true,
+        });
+    let returns_a_table = matches!(
+        tokens.first(),
+        Some(Token { tok: Tok::Id(word), .. }) if word.as_str() == "return"
+    ) && is_p(&tokens, 1, '{');
+    if !plain || !returns_a_table {
+        return None;
+    }
+    let (Node::Table(entries), next) = parse_table(&tokens, 1) else {
+        return None;
+    };
+    let alone = matches!(
+        tokens.get(next..),
+        Some(
+            [] | [Token {
+                tok: Tok::P(';'),
+                ..
+            }]
+        )
+    );
+    if !alone || !is_p(&tokens, next - 1, '}') {
+        return None;
+    }
+    let mut level = Level::default();
+    for entry in &entries {
+        let Some(Some(name)) = &entry.key else {
+            continue;
+        };
+        let slot = match name.as_str() {
+            "mode" => &mut level.mode,
+            "scrolling_peek" => &mut level.peek,
+            _ => continue,
+        };
+        *slot = said(text, value_of(&tokens, entry));
+    }
+    Some(level)
+}
+
+/// The tokens of the value of the field `entry`: what follows its `=`.
+fn value_of<'a>(tokens: &'a [Token], entry: &Entry) -> &'a [Token] {
+    let field = tokens.get(entry.first..entry.end).unwrap_or_default();
+    let equals = field.iter().position(|token| token.tok == Tok::P('='));
+    &field[equals.map_or(field.len(), |at| at + 1)..]
+}
+
+/// What the tokens `value` of a field say, `text` being the source they come
+/// from; `None` for `nil`, which takes the key out again.
+fn said(text: &str, value: &[Token]) -> Option<Said> {
+    let kinds: Vec<&Tok> = value.iter().map(|token| &token.tok).collect();
+    // The source of the last token: the string, or the number (after a `-`).
+    let source = value
+        .last()
+        .and_then(|token| text.get(token.start..token.end));
+    let number = source.and_then(|digits| digits.parse::<f64>().ok());
+    Some(match kinds.as_slice() {
+        [Tok::Id(word)] => match word.as_str() {
+            "nil" => return None,
+            "true" | "false" => Said::Other,
+            _ => Said::Unread,
+        },
+        [Tok::P('{'), ..] => Said::Other,
+        // A string in quotes (not in long brackets) with no backslash.
+        [Tok::Str {
+            text: string,
+            escaped: false,
+        }] if source.is_some_and(|s| s.starts_with(['"', '\''])) => Said::Text(string.clone()),
+        [Tok::Num] => number.map_or(Said::Unread, Said::Number),
+        [Tok::P('-'), Tok::Num] => number.map_or(Said::Unread, |v| Said::Number(-v)),
+        _ => Said::Unread,
+    })
+}
+
+/// The general mode the base makes of the `mode` of the person's file
+/// (`lib/modes.lua`, `parse`): the mode it says, else [`DEFAULT_MODE`].
+fn person_mode(said: &Said) -> String {
+    match said {
+        Said::Text(text) if valid_mode(text) => text.clone(),
+        _ => DEFAULT_MODE.to_string(),
+    }
+}
+
+/// The peek the base makes of the `scrolling_peek` of the person's file
+/// (`parse`): a number below 0 is 0, one above [`PEEK_MAX`] is [`PEEK_MAX`],
+/// any other is rounded (`math.floor(v + 0.5)`), and anything that is not a
+/// number is [`PEEK_DEFAULT`].
+fn person_peek(said: &Said) -> u32 {
+    match said {
+        Said::Number(v) if *v < 0.0 => 0,
+        Said::Number(v) if *v > f64::from(PEEK_MAX) => PEEK_MAX,
+        Said::Number(v) => (v + 0.5).floor() as u32,
+        _ => PEEK_DEFAULT,
+    }
+}
+
+/// The mode the base takes from the `mode` of the theme level
+/// (`parse_theme`): the mode it says, and nothing for any other value (the
+/// key is ignored, never bounded).
+fn theme_mode(said: &Said) -> Option<String> {
+    match said {
+        Said::Text(text) if valid_mode(text) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// The peek the base takes from the `scrolling_peek` of the theme level
+/// (`parse_theme`): a whole number from 0 to [`PEEK_MAX`], written however
+/// (`32.0` is one), and nothing for any other value.
+fn theme_peek(said: &Said) -> Option<u32> {
+    match said {
+        Said::Number(v) if (0.0..=f64::from(PEEK_MAX)).contains(v) && *v == v.floor() => {
+            Some(*v as u32)
+        }
+        _ => None,
+    }
 }
 
 /// The failure of an edit made through [`update_file`]: the line that goes to
@@ -1817,20 +1533,24 @@ fn remove_theme(writer: FileWriter, path: &Path) -> Result<ThemeSet, String> {
 
 /// One key of `window-modes effective`: the value in force, which level gave
 /// it (`person`, `theme` or `default`) and what each level carries (`None`:
-/// nothing).
+/// nothing). `unread` is only in the answer when it is `true`: the person's
+/// file carries the key with a value this module does not read, so `value` and
+/// `person` are the base's own and the key masks the theme level all the same.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Layer<T> {
     pub value: T,
     pub origin: &'static str,
     pub person: Option<T>,
     pub theme: Option<T>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// What `window-modes effective` answers:
 ///
 /// ```json
 /// {"mode":{"value":"scrolling","origin":"theme","person":null,"theme":"scrolling"},
-///  "scrolling_peek":{"value":32,"origin":"theme","person":null,"theme":32}}
+///  "scrolling_peek":{"value":44,"origin":"person","person":44,"theme":32,"unread":true}}
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Effective {
@@ -1838,7 +1558,7 @@ pub struct Effective {
     pub scrolling_peek: Layer<u32>,
 }
 
-fn layer<T: Clone>(person: Option<T>, theme: Option<T>, default: T) -> Layer<T> {
+fn layer<T: Clone>(person: Option<T>, theme: Option<T>, default: T, unread: bool) -> Layer<T> {
     let (value, origin) = match (&person, &theme) {
         (Some(value), _) => (value.clone(), "person"),
         (None, Some(value)) => (value.clone(), "theme"),
@@ -1849,15 +1569,15 @@ fn layer<T: Clone>(person: Option<T>, theme: Option<T>, default: T) -> Layer<T> 
         origin,
         person,
         theme,
+        unread,
     }
 }
 
-/// What the person's file carries of the two keys, as the base reads them
-/// (module doc): nothing for a file that is not there or that this module
-/// cannot read.
-fn read_person(home: &Path) -> Keys {
+/// What the person's file carries of the two keys (module doc): nothing for a
+/// file that is not there or that counts as no file.
+fn read_person(home: &Path) -> Person {
     level_text(&modes_file(home))
-        .map(|text| Keys::from_person_text(&text))
+        .map(|text| Person::of_text(&text))
         .unwrap_or_default()
 }
 
@@ -1883,8 +1603,18 @@ fn effective_with(home: &Path, state: Option<&Path>) -> Effective {
     let person = read_person(home);
     let theme = state.map(read_theme).unwrap_or_default();
     Effective {
-        mode: layer(person.mode, theme.mode, DEFAULT_MODE.to_string()),
-        scrolling_peek: layer(person.scrolling_peek, theme.scrolling_peek, PEEK_DEFAULT),
+        mode: layer(
+            person.keys.mode,
+            theme.mode,
+            DEFAULT_MODE.to_string(),
+            person.mode_unread,
+        ),
+        scrolling_peek: layer(
+            person.keys.scrolling_peek,
+            theme.scrolling_peek,
+            PEEK_DEFAULT,
+            person.peek_unread,
+        ),
     }
 }
 
@@ -1898,12 +1628,15 @@ fn effective_with(home: &Path, state: Option<&Path>) -> Effective {
 /// {"mode":"floating","scrolling_peek":57,"kept":false}
 /// ```
 ///
-/// `kept` is `true` when the file carries one of the keys and the command did
-/// not take it out, because it could not write the file back whole (a field
-/// it does not know, a value outside its grammar, not UTF-8 text, over 1 MiB):
-/// the values are what `effective` reports for the person, and they still mask
-/// the theme level. It is `false` when the keys were taken out, and when there
-/// was nothing to take out.
+/// `kept` is `true` when the person's file carries one of the keys (in a file
+/// that counts as a file, module doc) and the command did not take it out: the
+/// file was written by hand (its first line is not Settings' own), or the
+/// strict reader does not read it whole (a field it does not know, a value
+/// outside its grammar, a value of the two keys that is not read, not UTF-8
+/// text). The values are what `effective` reports for the person, and they
+/// still mask the theme level. It is `false` when the keys were taken out,
+/// when there was nothing to take out, and for a file that counts as no file
+/// (over 1 MiB, not a `return` of one table, ...), whose keys are both `null`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Cleared {
     #[serde(flatten)]
@@ -1916,11 +1649,21 @@ pub struct Cleared {
 /// is what the provider's `apply` makes of it with those two deletions. The
 /// answer is the only copy of the values: the file is written before this
 /// returns. A file that is not there, or has neither key, is not written; one
-/// that cannot be written back whole is not written either, and the answer
-/// says `kept`.
+/// written by hand, or that cannot be written back whole, is not written
+/// either, and the answer says `kept`.
 pub fn person_clear(session: &crate::input_session::InputSession) -> Result<Cleared, String> {
     let home = session.config_home().ok_or(NO_CONFIG)?;
     person_clear_with(session.writer(), &home)
+}
+
+/// The modes of the person's file `text` when it may be rewritten: its first
+/// line is Settings' own (any other file was written by hand, and its
+/// comments and layout would be lost), and the strict reader reads all of it.
+fn rewritable(text: &str) -> Option<Modes> {
+    if text.lines().next() != Some(HEADER) {
+        return None;
+    }
+    Modes::read(Some(text.as_bytes())).ok()
 }
 
 /// [`person_clear`] over its places: the config folder `home` and the
@@ -1929,13 +1672,13 @@ fn person_clear_with(writer: FileWriter, home: &Path) -> Result<Cleared, String>
     let path = modes_file(home);
     if read_text(&path, HEADER).is_err() {
         // Not text this module can write back: read, never written.
-        let keys = read_person(home);
+        let keys = read_person(home).keys;
         return Ok(Cleared {
             kept: !keys.is_empty(),
             keys,
         });
     }
-    let mut keys = Keys::default();
+    let mut person = Person::default();
     let mut removed = false;
     update_file(
         writer,
@@ -1946,12 +1689,12 @@ fn person_clear_with(writer: FileWriter, home: &Path) -> Result<Cleared, String>
                 return Ok(None);
             };
             // What the base reads, from the text that is locked here.
-            keys = Keys::from_person_text(text);
-            let Ok(mut modes) = Modes::read_with(Some(text.as_bytes()), true) else {
+            person = Person::of_text(text);
+            let Some(mut modes) = rewritable(text) else {
                 return Ok(None);
             };
             // What is taken out is what is answered, or nothing is taken out.
-            if keys.is_empty() || Keys::of(&modes) != keys {
+            if person.keys.is_empty() || Keys::of(&modes) != person.keys {
                 return Ok(None);
             }
             for key in ["mode", "scrolling_peek"] {
@@ -1967,8 +1710,8 @@ fn person_clear_with(writer: FileWriter, home: &Path) -> Result<Cleared, String>
     )
     .map_err(|fail| fail.0)?;
     Ok(Cleared {
-        kept: !keys.is_empty() && !removed,
-        keys,
+        kept: !person.keys.is_empty() && !removed,
+        keys: person.keys,
     })
 }
 
@@ -1983,9 +1726,10 @@ pub struct Restored {
 /// person's file does not carry now, whatever value it has for them: a value
 /// the person set since wins. A file that is not there is created in the
 /// provider's layout when there is something to put back; with nothing to put
-/// back nothing is written. A file this module cannot read or write back whole
-/// counts as one that carries them (module doc): nothing is restored and it is
-/// left as it is. Only a bad `input` is an error.
+/// back nothing is written. A file written by hand, or that this module cannot
+/// read or write back whole, counts as one that carries them (module doc):
+/// nothing is restored and it is left as it is. Only a bad `input` is an
+/// error.
 pub fn person_restore(
     session: &crate::input_session::InputSession,
     input: &str,
@@ -2008,7 +1752,11 @@ fn person_restore_with(writer: FileWriter, home: &Path, input: &str) -> Result<R
         &path,
         true,
         |text| -> Result<Option<String>, Fail> {
-            let Ok(mut modes) = Modes::read_with(text.map(str::as_bytes), true) else {
+            let modes = match text {
+                Some(text) => rewritable(text),
+                None => Some(Modes::default()),
+            };
+            let Some(mut modes) = modes else {
                 return Ok(None);
             };
             let mut put: Vec<&'static str> = Vec::new();
@@ -2404,6 +2152,9 @@ mod tests {
             "--[[ long ]] return {}",
             "return { floating_apps = { { \"x\" } } }",
             "return { workspaces = { [\"1\"] = { { { { \"x\" } } } } } }",
+            // A no-break space is no space to Lua.
+            "return {\u{a0}mode = \"floating\" }",
+            "return { mode = \"floating\" }\u{a0}",
         ] {
             let answer = accepted(bad);
             assert!(!answer.ok, "{bad:?}");
@@ -3276,6 +3027,24 @@ mod tests {
                 "scrolling_peek": {"value": 40, "origin": "person", "person": 40, "theme": null}
             })
         );
+        // `unread` is there for a key that is there with a value that is not
+        // read, and for no other.
+        let (_dir, home, state) = two_levels(
+            "answers-unread",
+            Some(&b"return { mode = f(), scrolling_peek = 7 }\n"[..]),
+            Some(&theme_text_of(Some("floating"), Some(32))),
+        );
+        assert_eq!(
+            serde_json::to_value(effective_with(&home, Some(&state))).unwrap(),
+            json!({
+                "mode": {"value": "tiling", "origin": "person", "person": "tiling", "theme": "floating", "unread": true},
+                "scrolling_peek": {"value": 7, "origin": "person", "person": 7, "theme": 32}
+            })
+        );
+        assert_eq!(
+            serde_json::to_string(&person_clear_with(FileWriter::Real, &home).unwrap()).unwrap(),
+            r#"{"mode":"tiling","scrolling_peek":7,"kept":true}"#
+        );
     }
 
     #[test]
@@ -3287,7 +3056,10 @@ mod tests {
         // Nothing at all: the defaults, no error.
         let (_dir, home, state) = two_levels("eff-none", None, None);
         let found = effective_with(&home, Some(&state));
-        assert_eq!(found.mode, layer(None, None, DEFAULT_MODE.to_string()));
+        assert_eq!(
+            found.mode,
+            layer(None, None, DEFAULT_MODE.to_string(), false)
+        );
         assert_eq!(found.mode.origin, "default");
         assert_eq!(found.mode.value, "tiling");
         assert_eq!(found.scrolling_peek.origin, "default");
@@ -3335,491 +3107,236 @@ mod tests {
         assert_eq!(found.scrolling_peek.origin, "default");
     }
 
-    /// The mode and the peek the base makes of a wrong value are the ones the
-    /// Lua tests pin (`tests/unit/test_modes.lua`, the person's file masks the
-    /// theme level with them).
-    #[test]
-    fn a_wrong_value_is_the_one_the_base_makes_of_it() {
-        assert_eq!(base_mode(&Lit::Str("floating".into())), "floating");
-        for lit in [
-            Lit::Str("bogus".into()),
-            Lit::Str(String::new()),
-            Lit::Int(5),
-            Lit::Num(5.5),
-            Lit::Bool,
-            Lit::Table(vec![]),
-        ] {
-            assert_eq!(base_mode(&lit), DEFAULT_MODE, "{lit:?}");
-        }
-        assert_eq!(base_peek(&Lit::Int(0)), 0);
-        assert_eq!(base_peek(&Lit::Int(77)), 77);
-        assert_eq!(base_peek(&Lit::Int(u64::from(PEEK_MAX))), PEEK_MAX);
-        for above in [121, 130, 999_999_999, u64::MAX] {
-            assert_eq!(base_peek(&Lit::Int(above)), PEEK_MAX, "{above}");
-        }
-        for lit in [
-            Lit::Str("wide".into()),
-            Lit::Str("40".into()),
-            Lit::Bool,
-            Lit::Table(vec![]),
-        ] {
-            assert_eq!(base_peek(&lit), PEEK_DEFAULT, "{lit:?}");
-        }
-        // A number of any form: below 0 is 0, above 120 is 120 (not rounded
-        // first), and the rest is `math.floor(v + 0.5)`.
-        for (number, peek) in [
-            (-3.0, 0),
-            (-0.4, 0),
-            (-0.0, 0),
-            (f64::NEG_INFINITY, 0),
-            (0.0, 0),
-            (0.4, 0),
-            (0.5, 1),
-            (56.5, 57),
-            (56.4, 56),
-            (119.5, 120),
-            (120.0, 120),
-            (120.4, 120),
-            (120.5, 120),
-            (1e9, 120),
-            (f64::INFINITY, 120),
-        ] {
-            assert_eq!(base_peek(&Lit::Num(number)), peek, "{number}");
-        }
-        assert_eq!(base_peek(&Lit::Num(f64::NAN)), PEEK_DEFAULT);
-    }
-
-    /// What the theme level takes of a value, `parse_theme`: a mode that is
-    /// one, a whole number from 0 to 120 written however, nothing else.
-    #[test]
-    fn a_theme_level_takes_a_good_value_and_nothing_else() {
-        assert_eq!(
-            theme_mode(&Lit::Str("floating".into())),
-            Some("floating".into())
-        );
-        for lit in [
-            Lit::Str("bogus".into()),
-            Lit::Int(5),
-            Lit::Num(5.5),
-            Lit::Bool,
-            Lit::Table(vec![]),
-        ] {
-            assert_eq!(theme_mode(&lit), None, "{lit:?}");
-        }
-        for (lit, peek) in [
-            (Lit::Int(0), Some(0)),
-            (Lit::Int(120), Some(120)),
-            (Lit::Int(121), None),
-            (Lit::Num(32.0), Some(32)),
-            (Lit::Num(-0.0), Some(0)),
-            (Lit::Num(1e2), Some(100)),
-            (Lit::Num(32.5), None),
-            (Lit::Num(-1.0), None),
-            (Lit::Num(120.5), None),
-            (Lit::Num(f64::NAN), None),
-            (Lit::Str("32".into()), None),
-            (Lit::Bool, None),
-            (Lit::Table(vec![]), None),
-        ] {
-            assert_eq!(theme_peek(&lit), peek, "{lit:?}");
-        }
-    }
-
-    /// The loose reader reads what Lua reads in a constructor, and refuses
-    /// what Lua would run or refuse; the strict one and the one for the
-    /// rewrite stay as narrow as they were, but for the two shared keys.
-    #[test]
-    fn the_readers_read_the_literals_they_say_they_read() {
-        let loose = |text: &str| -> Result<Lit, String> {
-            match Reader::loose(&format!("return {{ v = {text} }}")).file()? {
-                Lit::Table(mut fields) => Ok(fields.remove(0).1),
-                other => Ok(other),
-            }
+    /// What the person's file says of its two keys, as `effective` reads it:
+    /// `-` for a key that is not there, `?` for one that is not read, else the
+    /// value the base makes of it.
+    fn shown(text: &str) -> (String, String) {
+        let person = Person::of_text(text);
+        let show = |value: Option<String>, unread: bool| match (value, unread) {
+            (None, _) => "-".to_string(),
+            (Some(_), true) => "?".to_string(),
+            (Some(value), false) => value,
         };
-        let text = |value: &str| Ok(Lit::Str(value.to_string()));
-        // Strings, in either quote, with every escape.
-        assert_eq!(loose(r#""\65\x42\u{43}""#), text("ABC"));
-        assert_eq!(loose(r#"'it\'s'"#), text("it's"));
-        assert_eq!(loose(r#""a\tb\\n""#), text("a\tb\\n"));
-        assert_eq!(loose("\"a\\\nb\""), text("a\nb"));
-        assert_eq!(loose("\"a\\z \n  b\""), text("ab"));
-        assert_eq!(loose("[[x\ny]]"), text("x\ny"));
-        assert_eq!(loose("[[\nx]]"), text("x"));
-        assert_eq!(loose("[==[a]]b]==]"), text("a]]b"));
-        // Numbers.
-        for (written, value) in [
-            ("0", 0.0),
-            ("007", 7.0),
-            ("3.", 3.0),
-            (".5", 0.5),
-            ("-.5", -0.5),
-            ("- 4", -4.0),
-            ("1e2", 100.0),
-            ("1E-2", 0.01),
-            ("0xff", 255.0),
-            ("0XfF", 255.0),
-            ("0x10p-1", 8.0),
-            ("0xA.8", 10.5),
-            ("0x.8", 0.5),
-            ("0xffffffffffffffff", -1.0),
-            ("99999999999999999999", 1e20),
-        ] {
-            assert_eq!(loose(written), Ok(Lit::Num(value)), "{written}");
-        }
-        // The other literals, and the tables.
-        assert_eq!(loose("true"), Ok(Lit::Bool));
-        assert_eq!(loose("false"), Ok(Lit::Bool));
-        assert_eq!(loose("nil"), Ok(Lit::Nil));
-        assert_eq!(loose("unknown"), Ok(Lit::Nil));
-        assert_eq!(loose("{}"), Ok(Lit::Table(vec![])));
-        assert_eq!(
-            loose("{ 1, 'a'; x = true, [2] = {}, ['y'] = nil }"),
-            Ok(Lit::Table(vec![
-                (None, Lit::Num(1.0)),
-                (None, Lit::Str("a".into())),
-                (Some("x".into()), Lit::Bool),
-                (None, Lit::Table(vec![])),
-                (Some("y".into()), Lit::Nil),
-            ]))
-        );
-        // What Lua would run, or refuse.
-        for refused in [
-            "1..2",
-            "0x",
-            "0x.p1",
-            "1e",
-            "12abc",
-            "-",
-            ".",
-            r#""\q""#,
-            r#""\300""#,
-            r#""\x4""#,
-            r#""\u{}""#,
-            "'unclosed",
-            "[[unclosed",
-            "[=[unclosed]]",
-            "f()",
-            "f{}",
-            "a.b",
-            "a[1]",
-            "1 + 2",
-            "-x",
-            "not x",
-            "function() end",
-            "{ [nil] = 1 }",
-            "{ 5 = 1 }",
-            "{ end = 1 }",
-            "{ true = 1 }",
-            "{ x == 1 }",
-            "{ x = }",
-            "{ 1 2 }",
-            "{",
-        ] {
-            assert!(loose(refused).is_err(), "{refused}");
-        }
-        let deep = |levels: usize| loose(&format!("{}{}", "{".repeat(levels), "}".repeat(levels)));
-        assert!(deep(10).is_ok());
-        assert!(deep(60).is_err());
-        // The file: the strict reader keeps its narrower grammar.
-        for text in [
-            "return { mode = true }",
-            "return { mode = nil }",
-            "return { scrolling_peek = 56.5 }",
-            "return { scrolling_peek = -3 }",
-            "return { mode = 'tiling' }",
-            "return { mode = \"a\\nb\" }",
-            "return { mode = \"tiling\" } --[[ more ]]",
-            "return { mode = \"tiling\" };",
-            "return { [1] = 2 }",
-        ] {
-            assert!(Reader::new(text).file().is_err(), "{text}");
-        }
-        // The reader of a file to rewrite is as narrow, but for the two keys.
-        for text in [
-            "return { scrolling_peek = 56.5, mode = true, workspaces = {} }",
-            "return { [\"mode\"] = [[floating]], scrolling_peek = -3, floating_apps = { \"x\" } }",
-            "return { mode = nil, scrolling_peek = 0x10 }",
-        ] {
-            assert!(Reader::shared(text).file().is_ok(), "{text}");
-        }
-        for text in [
-            "return { frob = 56.5 }",
-            "return { workspaces = { [\"1\"] = 5.5 } }",
-            "return { floating_apps = { true } }",
-            "return { mode = 'a', workspaces = { [\"1\"] = true } }",
-            "return { workspaces = { mode = 5.5 } }",
-        ] {
-            assert!(Reader::shared(text).file().is_err(), "{text}");
-        }
-    }
-
-    /// `lua_number`: what Lua 5.4 makes of a numeral.
-    #[test]
-    fn lua_numbers_are_read_as_lua_reads_them() {
-        for (token, value) in [
-            ("12", 12.0),
-            ("1.5", 1.5),
-            ("1e3", 1000.0),
-            ("0x10", 16.0),
-            ("0X10", 16.0),
-            ("0x1p4", 16.0),
-            ("0x1P+4", 16.0),
-            ("0xA.8p0", 10.5),
-            ("0x.1", 0.0625),
-            // Hexadecimal integers wrap around at 64 bits.
-            ("0xffffffffffffffff", -1.0),
-            ("0x10000000000000000", 0.0),
-        ] {
-            assert_eq!(lua_number(token), Some(value), "{token}");
-        }
-        for token in [
-            "", ".", "e5", "0x", "0xg", "1e", "1.2.3", "0x1p", "0x.p1", "abc",
-        ] {
-            assert_eq!(lua_number(token), None, "{token}");
-        }
-    }
-
-    /// The person's file with `lines` for the two keys, and a workspace that
-    /// the clear leaves alone.
-    fn person_with(lines: &str) -> String {
-        format!(
-            "return {{\n{lines}    workspaces = {{\n        [\"3\"] = \"floating\",\n    }},\n}}\n"
+        (
+            show(person.keys.mode, person.mode_unread),
+            show(
+                person.keys.scrolling_peek.map(|peek| peek.to_string()),
+                person.peek_unread,
+            ),
         )
     }
 
-    #[test]
-    fn effective_reads_a_wrong_value_of_the_person_as_the_base_does() {
-        let theme = theme_text_of(Some("scrolling"), Some(32));
-        for (lines, mode, peek) in [
-            (
-                "    mode = \"bogus\",\n    scrolling_peek = 130,\n",
-                "tiling",
-                PEEK_MAX,
-            ),
-            (
-                "    mode = 5,\n    scrolling_peek = \"wide\",\n",
-                "tiling",
-                PEEK_DEFAULT,
-            ),
-            (
-                "    mode = {},\n    scrolling_peek = {},\n",
-                "tiling",
-                PEEK_DEFAULT,
-            ),
-            (
-                "    mode = \"floating\",\n    mode = \"scrolling\",\n    scrolling_peek = 5,\n    scrolling_peek = 9,\n",
-                "scrolling",
-                9,
-            ),
-        ] {
-            let person = person_with(lines);
-            let (_dir, home, state) =
-                two_levels("eff-wrong", Some(person.as_bytes()), Some(&theme));
-            let found = effective_with(&home, Some(&state));
-            // The person's key masks the theme level, with the value the base reads.
-            assert_eq!(found.mode.origin, "person", "{lines}");
-            assert_eq!(found.mode.value, mode, "{lines}");
-            assert_eq!(found.mode.person.as_deref(), Some(mode), "{lines}");
-            assert_eq!(found.mode.theme.as_deref(), Some("scrolling"));
-            assert_eq!(found.scrolling_peek.origin, "person", "{lines}");
-            assert_eq!(found.scrolling_peek.value, peek, "{lines}");
-            assert_eq!(found.scrolling_peek.person, Some(peek), "{lines}");
-            assert_eq!(found.scrolling_peek.theme, Some(32));
-            // Reading changes nothing.
-            assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), person);
-        }
+    /// The table of a level's file: `lines` in the first level of a `return`.
+    fn table_of(lines: &str) -> String {
+        format!("return {{\n{lines}\n}}\n")
     }
 
-    /// Every form of the two keys that `M.parse` takes or normalizes, through
-    /// `effective` (`tests/unit/test_modes.lua` pins the same values for the
-    /// base): a wrong value is the one the base makes of it and the key masks
-    /// the theme level, a key that is `nil` or not there follows it.
+    /// Texts that hold `mode = "floating"` and count as no file all the same.
+    fn not_files() -> Vec<String> {
+        let braces = |depth: usize| format!("{}{}", "{".repeat(depth), "}".repeat(depth));
+        vec![
+            "x = 1 return { mode = \"floating\" }".to_string(),
+            "return { mode = \"floating\" } x = 1".to_string(),
+            "return { mode = \"floating\" };;".to_string(),
+            "return { mode = \"floating\" } --[[ not closed".to_string(),
+            "return { mode = 'floating }".to_string(),
+            "return { mode = [[floating }".to_string(),
+            "return { mode = \"floating\"".to_string(),
+            "return {\u{a0}mode = \"floating\" }".to_string(),
+            format!("return {{ mode = \"floating\", x = {} }}", braces(51)),
+            format!("return {{ mode = \"floating\", x = {} }}", braces(100_000)),
+        ]
+    }
+
+    /// The person's file is read field by field, `shown` as the base reads it
+    /// (`tests/unit/test_modes.lua` pins the base's values): a key that is
+    /// there masks the theme level, whatever its value; `nil` takes it out.
     #[test]
-    fn effective_reads_every_form_the_base_reads() {
-        let theme = theme_text_of(Some("scrolling"), Some(32));
-        // The lines of the table, the person's mode and the person's peek.
-        let cases: Vec<(&str, Option<&str>, Option<u32>)> = vec![
-            // Numbers: bounded, rounded, written however.
-            ("scrolling_peek = 56.5", None, Some(57)),
-            ("scrolling_peek = 56.4", None, Some(56)),
-            ("scrolling_peek = 32.0", None, Some(32)),
-            ("scrolling_peek = -3", None, Some(0)),
-            ("scrolling_peek = - 3", None, Some(0)),
-            ("scrolling_peek = -0.4", None, Some(0)),
-            ("scrolling_peek = 120.4", None, Some(120)),
-            ("scrolling_peek = 119.5", None, Some(120)),
-            ("scrolling_peek = 130", None, Some(120)),
-            ("scrolling_peek = 1e9", None, Some(120)),
-            ("scrolling_peek = 1e2", None, Some(100)),
-            ("scrolling_peek = 1E+1", None, Some(10)),
-            ("scrolling_peek = .5", None, Some(1)),
-            ("scrolling_peek = 5.", None, Some(5)),
-            ("scrolling_peek = 007", None, Some(7)),
-            ("scrolling_peek = 0x10", None, Some(16)),
-            ("scrolling_peek = 0XA.8p0", None, Some(11)),
-            ("scrolling_peek = 99999999999999999999", None, Some(120)),
-            // What is no number is 44, whichever it is.
-            ("scrolling_peek = true", None, Some(44)),
-            ("scrolling_peek = false", None, Some(44)),
-            ("scrolling_peek = \"40\"", None, Some(44)),
-            ("scrolling_peek = 'wide'", None, Some(44)),
-            ("scrolling_peek = [[40]]", None, Some(44)),
-            ("scrolling_peek = {}", None, Some(44)),
-            ("scrolling_peek = { 40 }", None, Some(44)),
-            // `nil` takes the key out, the last one wins.
-            ("scrolling_peek = nil", None, None),
-            ("scrolling_peek = 5, scrolling_peek = nil", None, None),
-            ("scrolling_peek = nil; scrolling_peek = 9", None, Some(9)),
-            ("scrolling_peek = 5, scrolling_peek = 9", None, Some(9)),
-            ("scrolling_peek = unknown_name", None, None),
-            // The environment the file runs in is an empty table, not nil.
-            ("scrolling_peek = _ENV", None, Some(44)),
-            ("mode = _ENV", Some("tiling"), None),
-            // The mode: a text that is one, however it is written.
-            ("mode = 'floating'", Some("floating"), None),
-            ("mode = [[floating]]", Some("floating"), None),
-            ("mode = [==[floating]==]", Some("floating"), None),
-            ("mode = \"\\102loating\"", Some("floating"), None),
-            ("mode = \"\\x66loating\"", Some("floating"), None),
-            ("mode = \"\\u{66}loating\"", Some("floating"), None),
-            ("mode = \"flo\\z \n    ating\"", Some("floating"), None),
-            ("[\"mode\"] = \"floating\"", Some("floating"), None),
-            ("['mode'] = 'floating'", Some("floating"), None),
-            ("[ [[mode]] ] = 'floating'", Some("floating"), None),
-            (
-                "mode = 'floating', mode = 'scrolling'",
-                Some("scrolling"),
-                None,
-            ),
+    fn the_person_file_is_read_field_by_field() {
+        // The lines of the table, then the mode and the peek shown.
+        for (lines, mode, peek) in [
+            // The peek: a decimal number, bounded and rounded as the base does.
+            ("scrolling_peek = 32", "-", "32"),
+            ("scrolling_peek = 56.5", "-", "57"),
+            ("scrolling_peek = 56.4", "-", "56"),
+            ("scrolling_peek = 119.5", "-", "120"),
+            ("scrolling_peek = 120.4", "-", "120"),
+            ("scrolling_peek = 200", "-", "120"),
+            ("scrolling_peek = 1e2", "-", "100"),
+            ("scrolling_peek = 007", "-", "7"),
+            ("scrolling_peek = -3", "-", "0"),
+            ("scrolling_peek = - 3", "-", "0"),
+            // Not a number: 44. Not read: `?`, and the key is there.
+            ("scrolling_peek = true", "-", "44"),
+            ("scrolling_peek = \"40\"", "-", "44"),
+            ("scrolling_peek = { 40 }", "-", "44"),
+            ("scrolling_peek = 0x10", "-", "?"),
+            ("scrolling_peek = 40 + 4", "-", "?"),
+            ("scrolling_peek = math.max(1, 2)", "-", "?"),
+            ("scrolling_peek = some_name", "-", "?"),
+            // `nil` is no key, and the last occurrence wins.
+            ("scrolling_peek = nil", "-", "-"),
+            ("scrolling_peek = 5, scrolling_peek = 9", "-", "9"),
+            ("scrolling_peek = 5, scrolling_peek = nil", "-", "-"),
+            ("scrolling_peek = nil, scrolling_peek = 9", "-", "9"),
+            // The mode, in any spelling of the key.
+            ("mode = 'floating'", "floating", "-"),
+            ("[\"mode\"] = \"scrolling\"", "scrolling", "-"),
+            ("['mode'] = 'floating'", "floating", "-"),
+            ("[ [[mode]] ] = 'floating'", "floating", "-"),
             (
                 "mode = 'floating', ['mode'] = 'scrolling'",
-                Some("scrolling"),
-                None,
+                "scrolling",
+                "-",
             ),
-            // What is no mode is tiling, and still masks the theme level.
-            ("mode = 'oblique'", Some("tiling"), None),
-            ("mode = ''", Some("tiling"), None),
-            ("mode = 'Floating'", Some("tiling"), None),
-            ("mode = 5", Some("tiling"), None),
-            ("mode = 5.5", Some("tiling"), None),
-            ("mode = true", Some("tiling"), None),
-            ("mode = false", Some("tiling"), None),
-            ("mode = {}", Some("tiling"), None),
-            ("mode = { 'scrolling' }", Some("tiling"), None),
-            ("mode = nil", None, None),
-            ("mode = unknown_name", None, None),
-            ("mode = 'floating', mode = nil", None, None),
-            // The other keys of the table never matter, whatever they hold.
-            ("frob = true, mode = 'floating'", Some("floating"), None),
-            ("frob = nil, mode = 'floating'", Some("floating"), None),
-            ("frob = -1.5e3, mode = 'floating'", Some("floating"), None),
-            ("frob = {}, mode = 'floating'", Some("floating"), None),
+            ("mode = 'floating', mode = nil", "-", "-"),
+            ("mode = nil", "-", "-"),
+            // What is no mode is tiling; what is not read is `?`.
+            ("mode = 'oblique'", "tiling", "-"),
+            ("mode = ''", "tiling", "-"),
+            ("mode = 3", "tiling", "-"),
+            ("mode = false", "tiling", "-"),
+            ("mode = {}", "tiling", "-"),
+            ("mode = \"til\" .. \"ing\"", "?", "-"),
+            ("mode = [[floating]]", "?", "-"),
+            ("mode = \"\\102loating\"", "?", "-"),
+            ("mode = os.getenv(\"HOME\")", "?", "-"),
+            // Other keys and other places cost the two keys nothing.
             (
-                "frob = { a = { b = { c = 1 } } }, mode = 'floating'",
-                Some("floating"),
-                None,
+                "frob = { a = { b = 1 } }, mode = 'floating'",
+                "floating",
+                "-",
             ),
+            ("frob = f(1, 2), mode = 'floating'", "floating", "-"),
             (
-                "[1] = 1, [true] = 2, [{}] = 3, [2.5] = 4, 'x', mode = 'floating'",
-                Some("floating"),
-                None,
+                "[1 + 1] = 'x', 'floating', mode = 'scrolling'",
+                "scrolling",
+                "-",
             ),
             (
-                "true, false, nil, 1, 'x', {}, mode = 'floating'",
-                Some("floating"),
-                None,
+                "workspaces = { mode = 'floating' }, scrolling_peek = 5",
+                "-",
+                "5",
             ),
-            (
-                "workspaces = { ['3'] = 'floating' }, mode = 'floating'",
-                Some("floating"),
-                None,
-            ),
-            // Spaces and comments, short and long, anywhere.
-            ("-- mode = 'floating'", None, None),
-            (
-                "--[[ mode = 'floating' ]] scrolling_peek = 7",
-                None,
-                Some(7),
-            ),
-            ("--[==[ ]] ]==] mode = 'floating'", Some("floating"), None),
-            (
-                "mode --[[ a ]] = --[[ b ]] 'floating' --[[ c ]], -- d\n scrolling_peek = 7",
-                Some("floating"),
-                Some(7),
-            ),
-            ("--[ not long\n mode = 'floating'", Some("floating"), None),
-            (
-                "mode = 'floating';\n scrolling_peek = 7;",
-                Some("floating"),
-                Some(7),
-            ),
-            (
-                "mode = 'floating',\n\x0b\x0c scrolling_peek = 7,",
-                Some("floating"),
-                Some(7),
-            ),
-        ];
-        for (lines, mode, peek) in cases {
-            let person = format!("return {{\n{lines}\n}}\n");
-            let (_dir, home, state) =
-                two_levels("eff-forms", Some(person.as_bytes()), Some(&theme));
-            let found = effective_with(&home, Some(&state));
-            assert_eq!(found.mode.person.as_deref(), mode, "{lines}");
-            assert_eq!(found.scrolling_peek.person, peek, "{lines}");
-            // The key that is there masks the theme level, the other follows it.
-            let origin = |there: bool| if there { "person" } else { "theme" };
-            assert_eq!(found.mode.origin, origin(mode.is_some()), "{lines}");
-            assert_eq!(found.mode.theme.as_deref(), Some("scrolling"), "{lines}");
+            ("frob = \"mode = 'floating'\"", "-", "-"),
+            ("-- mode = 'floating'", "-", "-"),
+            ("--[[ mode = 'floating' ]] scrolling_peek = 7", "-", "7"),
+            ("mode = 'floating';\n scrolling_peek = 7;", "floating", "7"),
+        ] {
             assert_eq!(
-                found.scrolling_peek.origin,
-                origin(peek.is_some()),
+                shown(&table_of(lines)),
+                (mode.to_string(), peek.to_string()),
                 "{lines}"
             );
-            assert_eq!(found.scrolling_peek.theme, Some(32), "{lines}");
-            // Reading changes nothing.
-            assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), person);
         }
-        // The file as a whole, not only the table: a `;` after it, a byte
-        // order mark, a first line that begins with `#`, `return{` without a space.
-        for text in [
-            "return { mode = 'floating' };\n",
-            "\u{feff}return { mode = 'floating' }\n",
-            "#!/usr/bin/lua\nreturn { mode = 'floating' }\n",
-            "return{mode='floating'}",
-            "--[[ a\nlong\ncomment ]]\nreturn { mode = 'floating' }\n--[[ and another ]]",
-        ] {
-            let (_dir, home, state) = two_levels("eff-whole", Some(text.as_bytes()), Some(&theme));
-            let found = effective_with(&home, Some(&state));
-            assert_eq!(found.mode.person.as_deref(), Some("floating"), "{text:?}");
-        }
-        // Bytes that are not UTF-8, in a comment: the base loads the file.
-        let (_dir, home, state) = two_levels(
-            "eff-latin1",
-            Some(&b"-- r\xe9gl\xe9\nreturn { mode = 'floating' }"[..]),
-            Some(&theme),
+        // The file as a whole: a `;` after the table, or a table nested 40 deep.
+        let nested = format!(
+            "return {{ mode = 'floating', x = {} }}",
+            "{".repeat(40) + &"}".repeat(40)
         );
-        let found = effective_with(&home, Some(&state));
-        assert_eq!(found.mode.person.as_deref(), Some("floating"));
+        for text in [
+            "return { mode = 'floating' };",
+            "return{mode='floating'}",
+            nested.as_str(),
+        ] {
+            assert_eq!(shown(text).0, "floating", "{text}");
+        }
+        for text in not_files() {
+            assert_eq!(
+                shown(&text),
+                ("-".to_string(), "-".to_string()),
+                "{text:.40}"
+            );
+        }
     }
 
+    /// A key of the theme level counts only with a good value (`parse_theme`);
+    /// the other, a bad or unread value and any other key are ignored.
     #[test]
-    fn effective_takes_a_person_file_the_base_does_not_load_for_no_file() {
+    fn the_theme_level_takes_a_good_value_and_nothing_else() {
+        for (lines, mode, peek) in [
+            (
+                "mode = 'floating', scrolling_peek = 32",
+                Some("floating"),
+                Some(32),
+            ),
+            (
+                "mode = 'scrolling', scrolling_peek = 32.0",
+                Some("scrolling"),
+                Some(32),
+            ),
+            ("scrolling_peek = 1e2", None, Some(100)),
+            ("scrolling_peek = -0", None, Some(0)),
+            ("scrolling_peek = 32.5", None, None),
+            ("scrolling_peek = -1", None, None),
+            ("scrolling_peek = 121", None, None),
+            ("scrolling_peek = 0x10", None, None),
+            ("mode = 'nope', scrolling_peek = 32", None, Some(32)),
+            ("mode = 40 + 4, scrolling_peek = 7", None, Some(7)),
+            ("mode = [[floating]], scrolling_peek = true", None, None),
+            ("mode = nil, scrolling_peek = {}", None, None),
+            ("mode = 'floating', mode = nil", None, None),
+            ("mode = 'floating', mode = 'nope'", None, None),
+            (
+                "mode = 'a', mode = 'floating', scrolling_peek = 1, scrolling_peek = 2",
+                Some("floating"),
+                Some(2),
+            ),
+            (
+                "other = true, frob = f(1, 2), mode = 'floating'",
+                Some("floating"),
+                None,
+            ),
+        ] {
+            let theme = Keys::from_theme_text(&table_of(lines));
+            assert_eq!(theme.mode.as_deref(), mode, "{lines}");
+            assert_eq!(theme.scrolling_peek, peek, "{lines}");
+        }
+        for text in not_files() {
+            assert_eq!(Keys::from_theme_text(&text), Keys::default(), "{text:.40}");
+        }
+    }
+
+    /// A level that is not UTF-8 reads with the replacement character: bytes
+    /// in a comment cost nothing, and such bytes elsewhere make it no file.
+    #[test]
+    fn a_level_that_is_not_utf8_is_read_as_text_with_replacements() {
+        let theme = theme_text_of(Some("scrolling"), Some(32));
+        let comment = b"-- r\xe9gl\xe9\nreturn { mode = 'floating' }\n".as_slice();
+        let (_dir, home, state) = two_levels("latin1", Some(comment), Some(&theme));
+        assert_eq!(effective_with(&home, Some(&state)).mode.origin, "person");
+        // Written by hand as far as the clear can tell: kept as it is.
+        let keys = Keys {
+            mode: Some("floating".into()),
+            scrolling_peek: None,
+        };
+        assert_eq!(
+            person_clear_with(FileWriter::Real, &home),
+            Ok(Cleared { keys, kept: true })
+        );
+        assert_eq!(std::fs::read(modes_file(&home)).unwrap(), comment);
+        std::fs::write(theme_file(&state), comment).unwrap();
+        assert_eq!(
+            effective_with(&home, Some(&state)).mode.theme.as_deref(),
+            Some("floating")
+        );
+        std::fs::write(modes_file(&home), b"\xff\xfe\n").unwrap();
+        std::fs::write(theme_file(&state), b"\xff\xfe").unwrap();
+        let found = effective_with(&home, Some(&state));
+        assert_eq!(
+            (found.mode.origin, found.scrolling_peek.origin),
+            ("default", "default")
+        );
+    }
+
+    /// A person's file that is no file: the theme level applies in full, and
+    /// the file is left as it is (a folder in its place too).
+    #[test]
+    fn a_person_file_that_counts_as_no_file_lets_the_theme_apply_in_full() {
         let theme = theme_text_of(Some("scrolling"), Some(32));
         let texts: Vec<&[u8]> = vec![
             b"this is not a table (",
-            b"return { mode = \"tiling\", mode = }\n",
-            b"return { mode = os.getenv(\"HOME\") }\n",
-            b"return { mode = tiling() }\n",
             b"return { mode = \"tiling\" } print(1)\n",
-            b"return { mode = \"tiling\" } --[[ not closed\n",
-            b"return { mode = 'tiling }\n",
-            b"return { mode = \"a\\qb\" }\n",
-            b"return { mode = 1x }\n",
-            b"return { [nil] = 1, mode = \"tiling\" }\n",
-            b"return { 5 = 1 }\n",
-            b"return { end = 1 }\n",
-            b"return { true = 1 }\n",
-            b"return { scrolling_peek = 0x }\n",
             b"return 5\n",
             b"return\n",
             b"\xff\xfe\n",
@@ -3827,8 +3344,6 @@ mod tests {
         ];
         for person in texts {
             let (_dir, home, state) = two_levels("eff-broken-person", Some(person), Some(&theme));
-            // No person level, so the theme level applies in full (the base
-            // does the same for the files it cannot load).
             let found = effective_with(&home, Some(&state));
             assert_eq!(found.mode.origin, "theme", "{person:?}");
             assert_eq!(found.mode.value, "scrolling", "{person:?}");
@@ -3838,159 +3353,11 @@ mod tests {
             assert_eq!(found.scrolling_peek.person, None, "{person:?}");
             assert_eq!(std::fs::read(modes_file(&home)).unwrap(), person);
         }
-        // A folder in the file's place.
         let (_dir, home, state) = two_levels("eff-person-dir", None, Some(&theme));
         std::fs::create_dir_all(modes_file(&home)).unwrap();
         let found = effective_with(&home, Some(&state));
         assert_eq!(found.mode.origin, "theme");
         assert_eq!(found.scrolling_peek.person, None);
-    }
-
-    #[test]
-    fn effective_reads_the_theme_level_as_the_base_does() {
-        // The theme level's text, then the mode and the peek it carries.
-        for (theme, mode, peek) in [
-            // A key this module does not know, the person's own keys included.
-            (
-                "return { mode = \"floating\", other = true, workspaces = {} }\n",
-                Some("floating"),
-                None,
-            ),
-            // A key this module does not know is ignored whatever its value
-            // looks like, and the good keys stay.
-            (
-                "return { mode = \"floating\", other = false, scrolling_peek = 32 }\n",
-                Some("floating"),
-                Some(32),
-            ),
-            (
-                "return { other = nil, mode = \"scrolling\" }\n",
-                Some("scrolling"),
-                None,
-            ),
-            (
-                "return { n = 1.5, neg = -1, hex = 0x10, exp = 1e3, mode = \"scrolling\" }\n",
-                Some("scrolling"),
-                None,
-            ),
-            (
-                "return { s = \"a\\nb\", s2 = 'x', long = [==[y]==], mode = \"scrolling\" }\n",
-                Some("scrolling"),
-                None,
-            ),
-            (
-                "return { t = {}, nested = { a = { b = 1 } }, scrolling_peek = 7 }\n",
-                None,
-                Some(7),
-            ),
-            (
-                "return { [3] = false, [\"quoted\"] = true, 'positional', true, nil, scrolling_peek = 7 }\n",
-                None,
-                Some(7),
-            ),
-            (
-                "return { other = true, mode = \"floating\", other = nil }\n",
-                Some("floating"),
-                None,
-            ),
-            (
-                "-- note\nreturn { --[[ why ]] mode = 'floating' } -- end\n",
-                Some("floating"),
-                None,
-            ),
-            (
-                "return { unknown = name, mode = 'floating' }\n",
-                Some("floating"),
-                None,
-            ),
-            // A peek is a whole number from 0 to 120, written however; any
-            // other value is ignored, never rounded or bounded.
-            ("return { scrolling_peek = 32.0 }\n", None, Some(32)),
-            ("return { scrolling_peek = 1e2 }\n", None, Some(100)),
-            ("return { scrolling_peek = 0 }\n", None, Some(0)),
-            ("return { scrolling_peek = -0.0 }\n", None, Some(0)),
-            ("return { scrolling_peek = 32.5 }\n", None, None),
-            ("return { scrolling_peek = -1 }\n", None, None),
-            ("return { scrolling_peek = 120.5 }\n", None, None),
-            ("return { scrolling_peek = 1e3 }\n", None, None),
-            ("return { scrolling_peek = true }\n", None, None),
-            ("return { scrolling_peek = 5, scrolling_peek = nil }\n", None, None),
-            (
-                "return { scrolling_peek = {}, mode = 'floating' }\n",
-                Some("floating"),
-                None,
-            ),
-            // A mode is one of the three, as a text.
-            ("return { mode = true, scrolling_peek = 5 }\n", None, Some(5)),
-            ("return { mode = {}, scrolling_peek = 5 }\n", None, Some(5)),
-            ("return { mode = 'Tiling' }\n", None, None),
-            ("return { mode = 'floating', mode = nil }\n", None, None),
-            // A key written twice is the last one.
-            (
-                "return { mode = \"tiling\", mode = \"floating\", scrolling_peek = 1, scrolling_peek = 2 }\n",
-                Some("floating"),
-                Some(2),
-            ),
-            (
-                "return { mode = \"floating\", mode = \"nope\" }\n",
-                None,
-                None,
-            ),
-            // A bad value is ignored, never bounded, and leaves the other key alone.
-            (
-                "return { mode = \"nope\", scrolling_peek = 121 }\n",
-                None,
-                None,
-            ),
-            (
-                "return { mode = \"nope\", scrolling_peek = 32 }\n",
-                None,
-                Some(32),
-            ),
-            (
-                "return { mode = 5, scrolling_peek = \"3\" }\n",
-                None,
-                None,
-            ),
-            // Not a table of literals: no level.
-            ("return 3\n", None, None),
-            ("garbage (\n", None, None),
-            ("return { mode = os.getenv(\"HOME\") }\n", None, None),
-            ("", None, None),
-        ] {
-            let (_dir, home, state) = two_levels("eff-theme-degrade", None, Some(theme));
-            let found = effective_with(&home, Some(&state));
-            assert_eq!(found.mode.theme.as_deref(), mode, "{theme}");
-            assert_eq!(found.scrolling_peek.theme, peek, "{theme}");
-            assert_eq!(found.mode.person, None, "{theme}");
-            let origin = |present: bool| if present { "theme" } else { "default" };
-            assert_eq!(found.mode.origin, origin(mode.is_some()), "{theme}");
-            assert_eq!(
-                found.scrolling_peek.origin,
-                origin(peek.is_some()),
-                "{theme}"
-            );
-            // The person's file still wins over whatever the level holds.
-            let (_dir, home, state) = two_levels("eff-theme-degrade2", Some(&full()), Some(theme));
-            let found = effective_with(&home, Some(&state));
-            assert_eq!(found.mode.origin, "person", "{theme}");
-            assert_eq!(found.scrolling_peek.value, 40, "{theme}");
-        }
-        // A theme level that is not text is no level either.
-        let (_dir, home, state) = two_levels("eff-theme-bytes", None, None);
-        std::fs::create_dir_all(theme_file(&state).parent().unwrap()).unwrap();
-        std::fs::write(theme_file(&state), b"\xff\xfe").unwrap();
-        assert_eq!(effective_with(&home, Some(&state)).mode.origin, "default");
-        // Bytes that are not UTF-8 in a comment: the base loads the file.
-        std::fs::write(
-            theme_file(&state),
-            b"-- r\xe9gl\xe9\nreturn { mode = 'floating', other = true }\n",
-        )
-        .unwrap();
-        assert_eq!(
-            effective_with(&home, Some(&state)).mode.theme.as_deref(),
-            Some("floating")
-        );
     }
 
     #[test]
@@ -4078,15 +3445,14 @@ mod tests {
         assert_eq!(inode_of(&modes_file(&home)), inode);
         assert_eq!(std::fs::read(modes_file(&home)).unwrap(), others);
 
-        // A file that is not in this layout but is in the grammar, and has
-        // neither key, is not rewritten either.
-        let loose = "return {   workspaces = { [\"3\"] = \"floating\" } }\n";
-        let (_dir, home, _state) = two_levels("clear-loose", Some(loose.as_bytes()), None);
+        // A file written by hand that has neither key is not rewritten either.
+        let by_hand = "return {   workspaces = { [\"3\"] = \"floating\" } }\n";
+        let (_dir, home, _state) = two_levels("clear-by-hand", Some(by_hand.as_bytes()), None);
         assert_eq!(
             person_clear_with(FileWriter::Real, &home),
             Ok(Cleared::default())
         );
-        assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), loose);
+        assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), by_hand);
 
         // No file: nulls, nothing created, not even the folder.
         let (_dir, home, _state) = two_levels("clear-nofile", None, None);
@@ -4134,34 +3500,6 @@ mod tests {
         .unwrap_err();
         assert!(why.contains("kept"), "{why}");
         assert!(!theme_file(&state).exists());
-    }
-
-    /// A key the person's file carries, in any form the base reads (a wrong
-    /// value included), is not put back over; one that is `nil` is not there.
-    #[test]
-    fn person_restore_finds_a_key_in_place_as_the_base_does() {
-        for (lines, peek_put) in [
-            ("    scrolling_peek = 56.5,\n", false),
-            ("    scrolling_peek = -3,\n", false),
-            ("    scrolling_peek = true,\n", false),
-            ("    scrolling_peek = 0x10,\n", false),
-            ("    scrolling_peek = 7,\n    scrolling_peek = nil,\n", true),
-            ("    scrolling_peek = nil,\n", true),
-        ] {
-            let person = person_with(lines);
-            let (_dir, home, _state) = two_levels("restore-forms", Some(person.as_bytes()), None);
-            let seen = effective_with(&home, None);
-            let answer = r#"{"mode":null,"scrolling_peek":3}"#;
-            let restored = person_restore_with(FileWriter::Real, &home, answer).unwrap();
-            assert_eq!(seen.scrolling_peek.person.is_none(), peek_put, "{lines}");
-            assert_eq!(restored.restored.is_empty(), !peek_put, "{lines}");
-            let after = std::fs::read(modes_file(&home)).unwrap();
-            if peek_put {
-                assert_eq!(get(&after, "scrolling_peek"), Some(json!(3)), "{lines}");
-            } else {
-                assert_eq!(after, person.as_bytes(), "{lines}");
-            }
-        }
     }
 
     #[test]
@@ -4236,99 +3574,53 @@ mod tests {
         assert_eq!(std::fs::read(modes_file(&home)).unwrap(), before);
     }
 
+    /// A file Settings wrote, however it is laid out, is taken apart by the
+    /// strict reader: the clear rewrites it in the provider's layout, and the
+    /// answer given back puts the two keys again.
     #[test]
-    fn person_clear_and_restore_take_a_wrong_value_as_the_base_does() {
-        for (lines, answer) in [
-            (
-                "    mode = \"bogus\",\n    scrolling_peek = 130,\n",
-                json!({"mode": "tiling", "scrolling_peek": 120}),
-            ),
-            (
-                "    mode = 5,\n    scrolling_peek = \"wide\",\n",
-                json!({"mode": "tiling", "scrolling_peek": 44}),
-            ),
-            (
-                "    mode = \"floating\",\n    mode = \"scrolling\",\n    scrolling_peek = 5,\n    scrolling_peek = 9,\n",
-                json!({"mode": "scrolling", "scrolling_peek": 9}),
-            ),
-            (
-                "    mode = true,\n    scrolling_peek = false,\n",
-                json!({"mode": "tiling", "scrolling_peek": 44}),
-            ),
-            (
-                "    mode = nil,\n    scrolling_peek = 7,\n",
-                json!({"mode": null, "scrolling_peek": 7}),
-            ),
-        ] {
-            let person = person_with(lines);
-            let (_dir, home, _state) = two_levels("clear-wrong", Some(person.as_bytes()), None);
-            // What `effective` says the person has is what the clear takes out.
-            let seen = effective_with(&home, None);
-            let cleared = person_clear_with(FileWriter::Real, &home).unwrap();
-            assert_eq!(serde_json::to_value(&cleared.keys).unwrap(), answer, "{lines}");
-            assert!(!cleared.kept, "{lines}");
-            assert_eq!(seen.mode.person, cleared.keys.mode, "{lines}");
-            assert_eq!(
-                seen.scrolling_peek.person, cleared.keys.scrolling_peek,
-                "{lines}"
-            );
-            // Both keys are gone; the rest is the provider's layout of it.
-            let middle = std::fs::read(modes_file(&home)).unwrap();
-            assert_eq!(get(&middle, "mode"), None, "{lines}");
-            assert_eq!(get(&middle, "scrolling_peek"), None, "{lines}");
-            let rest = apply(None, &[set("workspaces.3", json!("floating"))]).unwrap();
-            assert_eq!(middle, rest, "{lines}");
-            // The answer given back puts the values the base had read, for
-            // the keys the person carried.
-            let carried: Vec<&'static str> = ["mode", "scrolling_peek"]
-                .into_iter()
-                .filter(|key| !answer[*key].is_null())
-                .collect();
-            assert_eq!(
-                person_restore_with(FileWriter::Real, &home, &answer.to_string()),
-                Ok(Restored { restored: carried }),
-                "{lines}"
-            );
-            let after = std::fs::read(modes_file(&home)).unwrap();
-            let expect = |key: &str| (!answer[key].is_null()).then(|| answer[key].clone());
-            assert_eq!(get(&after, "mode"), expect("mode"), "{lines}");
-            assert_eq!(
-                get(&after, "scrolling_peek"),
-                expect("scrolling_peek"),
-                "{lines}"
-            );
-        }
-    }
-
-    #[test]
-    fn person_restore_does_not_overwrite_a_key_that_has_a_wrong_value() {
-        let person = person_with("    mode = \"bogus\",\n    scrolling_peek = 130,\n");
-        let (_dir, home, _state) = two_levels("restore-wrong", Some(person.as_bytes()), None);
-        let inode = inode_of(&modes_file(&home));
-        assert_eq!(
-            person_restore_with(
-                FileWriter::Real,
-                &home,
-                r#"{"mode":"floating","scrolling_peek":3}"#
-            ),
-            Ok(Restored { restored: vec![] })
+    fn a_settings_file_in_another_layout_is_cleared_and_restored() {
+        let text = format!(
+            "{HEADER}\n-- note\nreturn {{ mode = \"scrolling\",   scrolling_peek = 9;\n workspaces = {{ [\"3\"] = \"floating\" }} }}\n"
         );
-        assert_eq!(std::fs::read_to_string(modes_file(&home)).unwrap(), person);
-        assert_eq!(inode_of(&modes_file(&home)), inode);
+        let (_dir, home, _state) = two_levels("clear-layout", Some(text.as_bytes()), None);
+        let cleared = person_clear_with(FileWriter::Real, &home).unwrap();
+        assert_eq!(
+            serde_json::to_string(&cleared).unwrap(),
+            r#"{"mode":"scrolling","scrolling_peek":9,"kept":false}"#
+        );
+        assert_eq!(
+            std::fs::read(modes_file(&home)).unwrap(),
+            apply(None, &[set("workspaces.3", json!("floating"))]).unwrap()
+        );
+        let answer = serde_json::to_string(&cleared).unwrap();
+        assert_eq!(
+            person_restore_with(FileWriter::Real, &home, &answer),
+            Ok(Restored {
+                restored: vec!["mode", "scrolling_peek"]
+            })
+        );
+        let after = std::fs::read(modes_file(&home)).unwrap();
+        assert_eq!(get(&after, "mode"), Some(json!("scrolling")));
+        assert_eq!(get(&after, "scrolling_peek"), Some(json!(9)));
+        assert_eq!(get(&after, "workspaces.3"), Some(json!("floating")));
     }
 
+    /// A text that counts as no file (module doc) carries nothing: no error,
+    /// nothing taken out, nothing put back, nothing written.
     #[test]
-    fn a_person_file_the_base_does_not_load_counts_as_no_file_for_clear_and_restore() {
-        let texts: Vec<&[u8]> = vec![
-            b"not lua at all (",
-            b"return { mode = \"tiling\" } -- and more\nprint(1)\n",
-            b"return { mode = os.getenv(\"HOME\"), scrolling_peek = 5 }\n",
-            b"return 5\n",
-            b"\xff\xfe\n",
-            b"",
-        ];
+    fn a_person_file_that_counts_as_no_file_is_left_alone_by_clear_and_restore() {
+        let mut texts: Vec<Vec<u8>> = not_files().into_iter().map(String::into_bytes).collect();
+        texts.extend([
+            b"not lua at all (".to_vec(),
+            b"return 5\n".to_vec(),
+            b"\xff\xfe\n".to_vec(),
+            Vec::new(),
+            // Settings' own first line, and a no-break space, which Lua
+            // refuses and the strict reader does not skip.
+            format!("{HEADER}\nreturn {{\u{a0}\n    mode = \"floating\",\n}}\n").into_bytes(),
+        ]);
         for text in texts {
-            let (_dir, home, _state) = two_levels("not-loaded", Some(text), None);
+            let (_dir, home, _state) = two_levels("not-loaded", Some(text.as_slice()), None);
             let inode = inode_of(&modes_file(&home));
             // No error, nothing taken out, nothing put back, nothing written.
             assert_eq!(
@@ -4385,63 +3677,83 @@ mod tests {
         assert_eq!(std::fs::read(modes_file(&home)).unwrap(), text);
     }
 
-    /// A file the base loads but this module cannot write back whole is never
-    /// rewritten, and `person-clear` still says what the person carries there,
-    /// with `kept`: that is what `effective` says, and it still masks the theme
-    /// level.
+    /// A file that is not rewritten whole is never rewritten, and
+    /// `person-clear` still says what the person carries there, with `kept`:
+    /// that is what `effective` says, and it still masks the theme level. Such
+    /// a file is one written by hand (its first line is not Settings' own), or
+    /// one the strict reader does not read whole, or one with a value that is
+    /// not read.
     #[test]
-    fn a_person_file_that_cannot_be_written_back_whole_is_read_and_kept() {
+    fn a_person_file_that_is_not_rewritten_is_read_and_kept() {
         let theme = theme_text_of(Some("scrolling"), Some(32));
-        // The text, then what the person carries of the two keys.
-        let cases: Vec<(Vec<u8>, Keys)> = vec![
-            // A field this module does not know, or a workspace that is none.
+        let own = |lines: &str| format!("{HEADER}\nreturn {{\n{lines}}}\n");
+        // The text, then the mode and the peek the person carries.
+        let cases: Vec<(String, Option<&str>, Option<u32>)> = vec![
+            // Written by hand: a layout of Settings' own does not make it Settings'.
             (
-                b"return { mode = \"tiling\", extra = 1 }\n".to_vec(),
-                Keys {
-                    mode: Some("tiling".into()),
-                    scrolling_peek: None,
-                },
+                "return {\n    mode = \"floating\",\n}\n".into(),
+                Some("floating"),
+                None,
             ),
             (
-                b"return { scrolling_peek = 5, workspaces = { [\"0\"] = \"floating\" } }\n".to_vec(),
-                Keys {
-                    mode: None,
-                    scrolling_peek: Some(5),
-                },
+                "return { mode = \"tiling\", extra = 1 }\n".into(),
+                Some("tiling"),
+                None,
             ),
             (
-                b"return { mode = \"floating\", frob = true }\n".to_vec(),
-                Keys {
-                    mode: Some("floating".into()),
-                    scrolling_peek: None,
-                },
+                "--[[ note ]] return { scrolling_peek = 56.5 }\n".into(),
+                None,
+                Some(57),
             ),
             (
-                b"return { mode = 'floating', workspaces = { ['3'] = 'floating', ['3'] = 'tiling' } }\n".to_vec(),
-                Keys {
-                    mode: Some("floating".into()),
-                    scrolling_peek: None,
-                },
+                "-- note\nreturn { mode = 'floating', scrolling_peek = -3 }\n".into(),
+                Some("floating"),
+                Some(0),
             ),
-            // A long comment: read by the base, not by the writer.
+            // Not a value that is read.
             (
-                b"--[[ note ]] return { scrolling_peek = 56.5 }\n".to_vec(),
-                Keys {
-                    mode: None,
-                    scrolling_peek: Some(57),
-                },
+                "return { mode = os.getenv(\"HOME\"), scrolling_peek = 5 }\n".into(),
+                Some("tiling"),
+                Some(5),
             ),
-            // Bytes that are not UTF-8: the base loads the file.
+            // Settings' own first line, and more than the strict reader reads.
             (
-                b"-- r\xe9gl\xe9\nreturn { mode = 'floating', scrolling_peek = -3 }\n".to_vec(),
-                Keys {
-                    mode: Some("floating".into()),
-                    scrolling_peek: Some(0),
-                },
+                own("    mode = \"bogus\",\n    scrolling_peek = 130,\n"),
+                Some("tiling"),
+                Some(120),
+            ),
+            (
+                own("    mode = nil,\n    scrolling_peek = 7,\n"),
+                None,
+                Some(7),
+            ),
+            (
+                own("    mode = \"floating\",\n    mode = \"scrolling\",\n"),
+                Some("scrolling"),
+                None,
+            ),
+            (
+                own("    scrolling_peek = 0x10,\n"),
+                None,
+                Some(PEEK_DEFAULT),
+            ),
+            (
+                own("    mode = \"floating\",\n    frob = true,\n"),
+                Some("floating"),
+                None,
+            ),
+            (
+                own("    scrolling_peek = 5,\n    workspaces = { [\"0\"] = \"floating\" },\n"),
+                None,
+                Some(5),
             ),
         ];
-        for (text, keys) in cases {
-            let (_dir, home, state) = two_levels("kept", Some(text.as_slice()), Some(&theme));
+        for (text, mode, peek) in cases {
+            let keys = Keys {
+                mode: mode.map(str::to_string),
+                scrolling_peek: peek,
+            };
+            let (_dir, home, state) = two_levels("kept", Some(text.as_bytes()), Some(&theme));
             let inode = inode_of(&modes_file(&home));
             let seen = effective_with(&home, Some(&state));
             assert_eq!(seen.mode.person, keys.mode, "{text:?}");
@@ -4452,7 +3764,8 @@ mod tests {
                 "{text:?}"
             );
             // Still there, still masking the theme level.
-            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), text, "{text:?}");
+            let bytes = text.as_bytes();
+            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), bytes, "{text:?}");
             assert_eq!(inode_of(&modes_file(&home)), inode, "{text:?}");
             assert_eq!(
                 effective_with(&home, Some(&state)).mode.origin == "person",
@@ -4469,10 +3782,9 @@ mod tests {
                 Ok(Restored { restored: vec![] }),
                 "{text:?}"
             );
-            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), text, "{text:?}");
+            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), bytes, "{text:?}");
         }
-        // A file this module cannot write back and that carries neither key:
-        // nothing to keep, nothing to take out.
+        // A file that carries neither key: nothing to keep, nothing to take out.
         let (_dir, home, _state) =
             two_levels("kept-none", Some(&b"return { frob = true }\n"[..]), None);
         assert_eq!(
@@ -4485,52 +3797,50 @@ mod tests {
         );
     }
 
-    /// The keys of a file that this module reads loosely but writes in its own
-    /// grammar only: a number the base rounds or bounds, a sign, a `true`, a
-    /// `nil` are the shared keys' to take out, whatever the rest of the file is.
+    /// A key that is there with a value that is not read masks the theme
+    /// level with the base's own value (`unread`); the clear keeps it, and the
+    /// copy leaves the store as it is.
     #[test]
-    fn person_clear_takes_out_a_key_in_any_form_the_base_reads() {
-        for (lines, keys) in [
-            ("    scrolling_peek = 56.5,\n", (None, Some(57))),
-            (
-                "    mode = 'floating',\n    scrolling_peek = -3,\n",
-                (Some("floating"), Some(0)),
-            ),
-            (
-                "    mode = true,\n    scrolling_peek = {},\n",
-                (Some("tiling"), Some(44)),
-            ),
-            (
-                "    [\"mode\"] = [[scrolling]],\n    scrolling_peek = 0x10,\n",
-                (Some("scrolling"), Some(16)),
-            ),
-            (
-                "    mode = \"floating\",\n    mode = nil,\n    scrolling_peek = 1e9,\n",
-                (None, Some(120)),
-            ),
-        ] {
-            let person = person_with(lines);
-            let (_dir, home, _state) = two_levels("clear-forms", Some(person.as_bytes()), None);
-            let seen = effective_with(&home, None);
-            let cleared = person_clear_with(FileWriter::Real, &home).unwrap();
-            let expected = Keys {
-                mode: keys.0.map(str::to_string),
-                scrolling_peek: keys.1,
-            };
-            assert_eq!(cleared.keys, expected, "{lines}");
-            assert!(!cleared.kept, "{lines}");
-            assert_eq!(seen.mode.person, expected.mode, "{lines}");
-            assert_eq!(
-                seen.scrolling_peek.person, expected.scrolling_peek,
-                "{lines}"
-            );
-            // Taken out, and the rest is the provider's layout of it.
-            let rest = apply(None, &[set("workspaces.3", json!("floating"))]).unwrap();
-            assert_eq!(std::fs::read(modes_file(&home)).unwrap(), rest, "{lines}");
-            let after = effective_with(&home, None);
-            assert_eq!(after.mode.person, None, "{lines}");
-            assert_eq!(after.scrolling_peek.person, None, "{lines}");
-        }
+    fn an_unread_key_masks_the_theme_level_and_says_so() {
+        let theme = theme_text_of(Some("scrolling"), Some(32));
+        let person = b"return {\n    mode = pick(\"floating\"),\n    scrolling_peek = 0x10,\n}\n";
+        let (_dir, home, state) = two_levels("unread", Some(person.as_slice()), Some(&theme));
+        let found = effective_with(&home, Some(&state));
+        assert_eq!(
+            found.mode,
+            layer(
+                Some("tiling".into()),
+                Some("scrolling".into()),
+                DEFAULT_MODE.into(),
+                true
+            )
+        );
+        assert_eq!(
+            found.scrolling_peek,
+            layer(Some(PEEK_DEFAULT), Some(32), PEEK_DEFAULT, true)
+        );
+        let keys = Keys {
+            mode: Some("tiling".into()),
+            scrolling_peek: Some(PEEK_DEFAULT),
+        };
+        assert_eq!(
+            person_clear_with(FileWriter::Real, &home),
+            Ok(Cleared { keys, kept: true })
+        );
+        assert_eq!(std::fs::read(modes_file(&home)).unwrap(), person);
+        // No store, or one that says another mode: the same, and no error.
+        assert_eq!(
+            copy_with_theme(FileWriter::Real, &home, Some(&state)),
+            Copied::of("unchanged")
+        );
+        assert!(!store_file(&home).exists());
+        std::fs::create_dir_all(store_file(&home).parent().unwrap()).unwrap();
+        std::fs::write(store_file(&home), r#"{"windowModeGeneral":"floating"}"#).unwrap();
+        assert_eq!(
+            sync_store_with_theme(FileWriter::Real, &home, Some(&state)),
+            Copied::of("unchanged")
+        );
+        assert_eq!(stored(&home), json!({"windowModeGeneral": "floating"}));
     }
 
     #[test]

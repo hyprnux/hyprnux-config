@@ -127,11 +127,13 @@ general mode something else than tiling: one that says what the base says regist
 no rule (its peek counts on a scrolling workspace only). `window-modes effective` reports the value, its
 origin and each level; `person-clear` and `person-restore` take the user's two keys out and put them back
 (only the ones still missing). None of the three fails on what a level holds: the utility reads both
-levels as `parse` and `parse_theme` do, in any form a Lua constructor holds (a key of the user's file counts
-as `parse` normalizes it, a fraction or a sign included, and still masks the theme; a file the base does not
-load counts as no file and is left alone; a theme key that is unknown is ignored whatever its value, and
-one written twice is the last one; a file it cannot write back whole is never rewritten, and
-`person-clear` says `kept` for it; `docs/settings-utility.md` has the rest); the
+levels field by field with the scanner of the pointing code (`return`, one table, nothing else; a key of the
+user's file counts as `parse` normalizes it, a fraction or a sign included, and still masks the theme; a key
+whose value it cannot read, a call or a name, is there too and `effective` says `unread`; a text that is
+not that counts as no file; a theme key that is unknown is ignored whatever its value, and one written
+twice is the last one; only a file Settings wrote (its first line) that the strict reader reads whole is
+ever rewritten, a hand-written one is not, and `person-clear` says `kept` for it;
+`docs/settings-utility.md` has the rest); the
 copy of the general mode (`reload`, `sync-store`) follows the mode in force, so a theme level that
 scrolls or floats is enough to act. The path unit watches both files.
 

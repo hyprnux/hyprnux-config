@@ -1401,9 +1401,11 @@ return function(T)
     end)
 
     -- The forms of the person's two keys that `parse` takes or normalizes, through the loader that runs a data file
-    -- (a text, an empty environment). The same table as the utility's test `effective_reads_every_form_the_base_reads`
-    -- (settings-provider/src/window_modes.rs): the two sides cannot drift apart. A key the table does not give is not
-    -- there (`nil`, a name of the empty environment), so the theme level's value applies.
+    -- (a text, an empty environment). The utility (settings-provider/src/window_modes.rs, its test
+    -- `the_person_file_is_read_field_by_field`) reads the forms of a plain number or text the same way; the others
+    -- (a name, a call, an expression, a hexadecimal number, a text with a backslash or in long brackets) it only
+    -- reports as `unread`: the key is there and masks the theme level, as it does here. A key the table does not give
+    -- is not there (`nil`, a name of the empty environment), so the theme level's value applies.
     T.test("modes: every form of the person's mode and peek is read as the utility reads it, and masks the theme level when it is there", function()
         local THEME_LEVEL = { mode = "scrolling", scrolling_peek = 32 }
         local function settings(person)
@@ -1476,7 +1478,9 @@ return function(T)
     end)
 
     T.test("modes: a person's file that does not load counts as no file: the theme level applies in full, the error is reported", function()
-        -- the utility reads the same files as no file (its test `effective_takes_a_person_file_the_base_does_not_load_for_no_file`)
+        -- the utility reads a text that is not `return`, one table and nothing else as no file (its test
+        -- `a_person_file_that_counts_as_no_file_lets_the_theme_apply_in_full`); a call in a value (`os.getenv`, `tiling()`)
+        -- it cannot run, so it reports the key as `unread`, there and masking the theme level
         for _, text in ipairs({
             "return {", "return 5 +", 'return { mode = os.getenv("HOME") }',
             "this is not a table (", 'return { mode = "tiling", mode = }', "return { mode = tiling() }",
