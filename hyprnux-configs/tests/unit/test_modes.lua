@@ -380,20 +380,39 @@ return function(T)
     -- The peek gives way while the active window of a desk fills it (maximized or in fake fullscreen). A desk is a
     -- workspace { id, name, last_window }; a window is the table Hyprland's events carry: `fullscreen` is the
     -- compositor's state (0 none, 1 maximized, 2 fullscreen), `fullscreen_client` the client's own. window() makes
-    -- the window the last focused one of its desk, as a focus does.
+    -- the window the last focused one of its desk, as a focus does. A window has a monitor (2400 x 1500 logical px,
+    -- 44 reserved on the left and 8 on the right: a work area of 2348, less the margins of the desk) and, unless the
+    -- test gives it a box, one of its own: a column of 1500 px at an x of its own, so that two such windows overflow
+    -- the work area (the peek stays), whichever margins the desk has. lay() below sets the boxes a layout would.
     local function desk(id) return { id = id, name = tostring(id) } end
+    local MONITOR = { x = 0, y = 0, width = 2400, height = 1500, scale = 1, reserved = { left = 44, top = 0, right = 8, bottom = 0 } }
     local function window(address, ws, o)
-        local win = { address = address, mapped = true, floating = false, fullscreen = 0, fullscreen_client = 0, workspace = ws }
+        local win = { address = address, mapped = true, floating = false, fullscreen = 0, fullscreen_client = 0, workspace = ws,
+            monitor = MONITOR }
         for k, v in pairs(o or {}) do win[k] = v end
         ws.last_window = win
+        local at = #listed + 1 -- the place in the list: a window already there is replaced
         for i, w in ipairs(listed) do
-            if w.address == address then listed[i] = win; return win end
+            if w.address == address then at = i end
         end
-        listed[#listed + 1] = win
+        if win.at == nil then win.at, win.size = { x = 1000 * at, y = 5 }, { x = 1500, y = 1000 } end
+        listed[at] = win
         return win
     end
-    -- Another tiled window of the desk, listed, that is not its last focused one: with it the desk has a neighbor
-    -- to show, whatever the window under test is.
+    -- The boxes a layout gives the windows of a desk: `columns` is a list of { fraction, window, ... } (the windows of
+    -- one entry are stacked in a column), from the left. A column of the fraction f is f x the work area wide, its
+    -- window less the 10 px of edges (gaps_in 4 + border 1 on each side). The work area is the 2348 px of the monitor
+    -- less the margins: with the peek 49 on each side (44 + 5), 2250 px; plain (`plain`) 5 on each side, 2338 px.
+    local function lay(columns, plain)
+        local work, x = plain and 2338 or 2250, 44 + (plain and 5 or 49)
+        for _, col in ipairs(columns) do
+            local wide = math.floor(col[1] * work + 0.5)
+            for i = 2, #col do col[i].at, col[i].size = { x = x + 5, y = 5 }, { x = wide - 10, y = 1000 } end
+            x = x + wide
+        end
+    end
+    -- Another tiled window of the desk, listed, that is not its last focused one: with its own wide column the desk
+    -- has a neighbor out of the screen to show, whatever the window under test is.
     local function sibling(ws, address)
         local last = ws.last_window
         window(address, ws)
@@ -612,7 +631,8 @@ return function(T)
         T.eq(sim.runtime_errors(), {})
     end)
 
-    -- A lone window has no neighbor to show: a desk with at most one mapped, non floating window has the plain margins.
+    -- A lone window has no neighbor to show: a desk with at most one mapped, non floating window has the plain margins,
+    -- with no box to read. A second window whose column overflows (window() gives it one of 1500 px) brings the peek back.
     T.test("modes: a lone window takes the plain margins, the peek is back with a second window, and again plain when one closes", function()
         local sim = new('return { mode = "scrolling" }')
         local d7 = desk(7)
@@ -667,6 +687,134 @@ return function(T)
         sim.emit("window.move_to_workspace", b, d8)
         T.eq(struts(sim)[7], PLAIN, "desk 7 is left with one window")
         T.eq(struts(sim)[8], PLAIN, "desk 8 has one")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    -- The peek shows only when the columns overflow the work area (lib/modes.lua header). The boxes come from lay():
+    -- the geometry of the margins in force (the load's peek, or the plain ones once lifted), with the sizes in
+    -- pixels worked out by hand in the comments: work area 2250 with the peek, 2338 plain, edges of 10 per column.
+    T.test("modes: columns that fit the work area keep the margins plain: one column, two halves, three thirds", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+        lay({ { 1 / 3, a }, { 1 / 3, b }, { 1 / 3, c } }, false) -- the load's peek: 3 x 750 of 2250
+        sim.emit("window.active", c)
+        T.eq(struts(sim)[7], PLAIN, "three thirds: (740 + 10) x 3 / 2250 = 1")
+        local n = margin_rules(sim)
+        lay({ { 1 / 3, a }, { 1 / 3, b }, { 1 / 3, c } }, true) -- laid out again with the plain margins: 3 x 779 of 2338
+        sim.emit("window.active", c)
+        T.eq(margin_rules(sim), n, "the same fractions in the plain margins: the same verdict, nothing written")
+        table.remove(listed, 3)
+        lay({ { 0.5, a }, { 0.5, b } }, true) -- 2 x 1169 of 2338
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "two halves: (1159 + 10) x 2 / 2338 = 1")
+        table.remove(listed, 2)
+        lay({ { 1, a } }, true)
+        sim.emit("window.active", a)
+        T.eq(margin_rules(sim), n, "one column of the full width")
+        T.eq(struts(sim)[7], PLAIN)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: three columns of half the work area overflow it: the peek is there", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        sim.emit("window.open", a)
+        T.eq(struts(sim)[7], PLAIN, "a lone window")
+        local n = margin_rules(sim)
+        local b, c = window("0xb1", d7), window("0xc1", d7)
+        lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, true) -- 3 x 1169 of 2338: 1.5
+        sim.emit("window.open", c)
+        T.eq(struts(sim)[7], sides(49), "a third column is out of the screen")
+        T.eq(margin_rules(sim), n + 1)
+        lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, false) -- the layout again with the peek: 3 x 1125 of 2250, 1.5
+        sim.emit("window.active", c)
+        T.eq(margin_rules(sim), n + 1, "the same verdict with the peek: nothing written")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: windows stacked in one column count once, with the widest of them", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        sim.emit("window.open", a)
+        local n = margin_rules(sim)
+        local b, c = window("0xb1", d7), window("0xc1", d7)
+        lay({ { 0.5, a, b }, { 0.5, c } }, true) -- a and b share an x: two columns of 1169, 2338 of 2338
+        sim.emit("window.active", c)
+        T.eq(margin_rules(sim), n, "three windows, two columns of half: no peek")
+        lay({ { 0.667, a, b }, { 0.5, c } }, true) -- 1559 (a window of 1549) and 1169 (1159)
+        a.size = { x = 400, y = 1000 }              -- the narrow one comes first: the column is as wide as b
+        sim.emit("window.active", c)
+        T.eq(struts(sim)[7], sides(49), "(1549 + 10) + (1159 + 10) = 2728 of 2338, 1.167: a column out of the screen")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a column of 0.667 and one of 0.5 overflow, with the peek or without: the verdict does not flap", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        sim.emit("window.open", a)
+        local b = window("0xb1", d7)
+        lay({ { 0.667, a }, { 0.5, b } }, true) -- 1559 and 1169 of 2338: 2728 / 2338
+        sim.emit("window.open", b)
+        T.eq(struts(sim)[7], sides(49), "1.167: the peek")
+        local n = margin_rules(sim)
+        lay({ { 0.667, a }, { 0.5, b } }, false) -- 1501 and 1125 of 2250: 2626 / 2250
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "1.167 again with the peek: nothing written")
+        -- three halves are 1.5 in both states, and two halves are 1 in both: the peek and the plain margins alternate
+        -- only when the windows change, never by themselves
+        local c = window("0xc1", d7)
+        lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, false)
+        sim.emit("window.active", c)
+        T.eq(margin_rules(sim), n, "three halves: still the peek")
+        a.fullscreen = 1
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], PLAIN, "the active window fills the desk: plain whatever the columns")
+        a.fullscreen = 0
+        lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, true)
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], sides(49), "it leaves the state: 3 x 1169 of 2338, the peek is back")
+        n = margin_rules(sim)
+        table.remove(listed, 3)
+        lay({ { 0.5, a }, { 0.5, b } }, false) -- 2 x 1125 of 2250: 1
+        sim.emit("window.close", c)
+        T.eq(struts(sim)[7], PLAIN, "the third closes: two halves fit")
+        T.eq(margin_rules(sim), n + 1)
+        lay({ { 0.5, a }, { 0.5, b } }, true) -- 2 x 1169 of 2338: 1
+        sim.emit("window.active", a)
+        T.eq(margin_rules(sim), n + 1, "laid out again without the peek: the same verdict, nothing written")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a box or a monitor that cannot be read changes nothing, whichever the state", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        sim.emit("window.open", a)
+        local n = margin_rules(sim)
+        local b = window("0xb1", d7, { at = { x = 3000, y = 5 }, size = { x = 0, y = 0 } }) -- not laid out yet
+        sim.emit("window.open", b)
+        T.eq(margin_rules(sim), n, "a size of 0: nothing written, the desk stays plain")
+        b.size = nil
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "no size")
+        b.size, b.at = { x = 1500, y = 1000 }, nil
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "no position")
+        b.at, a.monitor, b.monitor = { x = 3000, y = 5 }, false, false
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "no monitor")
+        a.monitor, b.monitor = MONITOR, MONITOR
+        sim.emit("window.active", b)
+        T.eq(struts(sim)[7], sides(49), "everything reads: two columns of 1500 overflow, the peek")
+        n = margin_rules(sim)
+        b.size = nil
+        sim.emit("window.active", b)
+        T.eq(margin_rules(sim), n, "and a box that stops reading does not lift the margins")
+        T.eq(struts(sim)[7], sides(49))
         T.eq(sim.runtime_errors(), {})
     end)
 
@@ -946,6 +1094,29 @@ return function(T)
         T.eq(sim.press("SUPER + R"), { "function" })
         T.eq(#sim.dispatched(), n, "nothing dispatched")
         T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the width keys make the decision of the margins again for the desk of the active window", function()
+        local r = rig('return { mode = "scrolling" }')
+        local d1 = desk(1)
+        local a, b, c = window("0xa1", d1), window("0xb1", d1), window("0xc1", d1)
+        r.win = a
+        lay({ { 1 / 3, a }, { 1 / 3, b }, { 1 / 3, c } }, false) -- the load's peek: 3 x 750 of 2250, a ratio of 1
+        local n = margin_rules(r.sim)
+        T.eq(r.press("SUPER + R"), { "layout{colresize +conf}", EVENT }, "the dispatches are the same as before")
+        T.eq(struts(r.sim)[1], PLAIN, "no column out of the screen: the margins are lifted")
+        T.eq(margin_rules(r.sim), n + 1)
+        lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, true) -- 3 x 1169 of 2338, 1.5
+        T.eq(r.press("SUPER + ALT + code:21"), { "layout{colresize +0.1}", EVENT })
+        T.eq(struts(r.sim)[1], sides(49), "a column out of the screen: the peek is back")
+        T.eq(margin_rules(r.sim), n + 2)
+        lay({ { 1 / 3, a }, { 1 / 3, b }, { 1 / 3, c } }, false)
+        T.eq(r.press("SUPER + ALT + code:20"), { "layout{colresize -0.1}", EVENT })
+        T.eq(struts(r.sim)[1], PLAIN)
+        local m = margin_rules(r.sim)
+        T.eq(r.press("SUPER + SHIFT + Left"), { "layout{swapcol l}", EVENT }, "another layout message: no new decision")
+        T.eq(margin_rules(r.sim), m)
+        T.eq(r.sim.runtime_errors(), {})
     end)
 
     T.test("modes: SUPER + SHIFT + left and right swap the column on a scrolling workspace, up and down never", function()
