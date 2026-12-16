@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests libalpm/hyprnux-hyprland-reload-guard against fake hyprctl, setpriv, stat and
 # systemd-detect-virt on a fake /run/user tree (HYPRNUX_RUN_DIR), then checks the two hooks'
-# alpm-hooks(5) fields and what PKGBUILD installs. The script runs with PATH = WORK/bin only, so the
+# alpm-hooks(5) fields. The script runs with PATH = WORK/bin only, so the
 # real hyprctl can never be reached; the sessions' Hyprland processes are sleeps named Hyprland.
 # The root cases run in a user namespace (unshare -r) and SKIP without one.
 #   tests/test-reload-guard.sh [WORK]    WORK: a scratch directory (default: a new mktemp -d)
@@ -9,8 +9,6 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 PKG=$(cd "$HERE/.." && pwd)
-# shellcheck source=layout.sh
-source "$HERE/layout.sh"
 SCRIPT="$PKG/libalpm/hyprnux-hyprland-reload-guard"
 HOOKS="$PKG/libalpm/hooks"
 PAUSE_HOOK=10-hyprnux-hyprland-reload-guard-pause.hook
@@ -440,64 +438,6 @@ t_hooks() {
         "usr/share/hyprnux/hyprland/* usr/share/hyprnux/hyprland.d/* etc/hyprnux/hyprland.d/* etc/xdg/hypr/*"
 }
 
-# The hyprnux-hyprland PKGBUILD's package() ($1 is its path) into WORK/pkg: what it installs, with which mode, and
-# which of those paths the hooks' targets match (alpm matches like fnmatch without FNM_PATHNAME: `*` spans `/`, as
-# [[ == ]] does). package() reads the licence from $startdir/../../LICENSE-GPL-3.0 and this package's files
-# from $startdir/../hyprnux-configs. Next to this package, the recipe's own folder is that startdir. When the recipe
-# is in the recipes folder of the checkout around the component, its folder has no code beside it, so the
-# startdir is a small tree of WORK that has the same shape as a build tree. The recipe's own guard refuses a
-# startdir that sits in a git checkout, so startdir is only set after the recipe is sourced, from `where`.
-t_pkgbuild() {
-    local recipe=$1 pkgdir="$WORK/pkg" where
-    if [[ $(dirname -- "$recipe") -ef $PKG/../hyprnux-hyprland ]]; then
-        where=$(cd "$PKG/../hyprnux-hyprland" && pwd)
-    else
-        rm -rf "$WORK/tree"
-        mkdir -p "$WORK/tree/packages/hyprnux-hyprland"
-        ln -s "$PKG" "$WORK/tree/packages/hyprnux-configs"
-        cp "$PKG/LICENSE-GPL-3.0" "$WORK/tree/LICENSE-GPL-3.0"
-        where=$WORK/tree/packages/hyprnux-hyprland
-    fi
-    rm -rf "$pkgdir"
-    (
-        set +u
-        # shellcheck source=/dev/null
-        source "$recipe"
-        pkgdir=$pkgdir startdir=$where
-        set -eu
-        package
-    ) >/dev/null
-    local h
-    for h in "$PAUSE_HOOK" "$RESUME_HOOK"; do
-        expect "$h installed 0644" test "$("$REAL_STAT" -c %a "$pkgdir/usr/share/libalpm/hooks/$h")" == 644
-        expect "$h installed as is" cmp -s "$HOOKS/$h" "$pkgdir/usr/share/libalpm/hooks/$h"
-    done
-    local guard="$pkgdir/usr/lib/hyprnux/hyprnux-hyprland-reload-guard"
-    expect "guard installed 0755" test "$("$REAL_STAT" -c %a "$guard")" == 755
-    expect "guard installed as is" cmp -s "$SCRIPT" "$guard"
-    mapfile -t targets < <(field "$PAUSE_HOOK" Target)
-    local path t hit bad=0
-    while IFS= read -r path; do
-        hit=0
-        for t in "${targets[@]}"; do
-            # shellcheck disable=SC2053  # $t is a glob on purpose
-            [[ $path == $t ]] && hit=1
-        done
-        case $path in
-            usr/share/hyprnux/hyprland/* | usr/share/hyprnux/hyprland.d/* | etc/hyprnux/hyprland.d/* | etc/xdg/hypr/*) want=1 ;;
-            *) want=0 ;;
-        esac
-        [[ $hit == "$want" ]] || { echo "  $path: matched=$hit, loaded by the base=$want"; bad=1; }
-    done < <(cd "$pkgdir" && find . -mindepth 1 \( -type d -printf '%P/\n' \) -o -printf '%P\n' | sort)
-    expect "a target matches every installed file the base loads, and nothing else" test "$bad" -eq 0
-    expect "the loop saw nested files" bash -c '[[ -f $0/usr/share/hyprnux/hyprland/defaults/binds/catalog.lua ]]' "$pkgdir"
-    local dropin
-    for dropin in hyprsunset.service.d/10-hyprnux.conf cliphist.service.d/10-hyprnux.conf; do
-        expect "$dropin of systemd/ installed 0644" test "$("$REAL_STAT" -c %a "$pkgdir/usr/lib/systemd/user/$dropin")" == 644
-        expect "$dropin of systemd/ installed as is" cmp -s "$PKG/systemd/$dropin" "$pkgdir/usr/lib/systemd/user/$dropin"
-    done
-}
-
 bash -n "$SCRIPT"
 check "usage: exit 2, nothing run" t_usage
 check "pause: every running session of this user, stale/hyprlang/failing/hung ones skipped, exit 0" t_pause
@@ -513,11 +453,6 @@ else
     echo "SKIP as root: no user namespace (unshare -r)"
 fi
 check "hooks: alpm-hooks(5) fields, Pre/Post, same targets" t_hooks
-# The recipe is next to this package or in the recipes folder of the checkout around it; when it is in neither,
-# layout_recipe says so on stderr and this one check is left out, without a failure.
-if recipe=$(layout_recipe hyprnux-hyprland); then
-    check "PKGBUILD: hooks 0644, guard 0755, targets cover what the base loads, systemd/ drop-ins installed" t_pkgbuild "$recipe"
-fi
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

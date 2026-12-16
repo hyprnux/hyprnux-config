@@ -21,9 +21,9 @@
 #   mimeapps         tests/test-mimeapps.sh: the Hyprland session's default apps for files, through
 #                    GIO and stand-in .desktop files (SKIP without gio or lua)
 #   reload-guard     tests/test-reload-guard.sh: the pacman reload guard on fake hyprctl/setpriv and a
-#                    fake /run/user tree, the hooks' alpm-hooks(5) fields, what PKGBUILD installs
+#                    fake /run/user tree, the hooks' alpm-hooks(5) fields
 #   input-watch      tests/test-input-watch.sh: the hot-plug watcher's loop on a fake udevadm and hyprctl,
-#                    its unit, link and install glob
+#                    its unit and link
 #   systemd-units    tests/test-systemd-units.sh: systemd-analyze verify of hyprnux-session.target finds no
 #                    ordering cycle, and finds the one a restored After= on the path unit makes (SKIP
 #                    without systemd-analyze)
@@ -69,7 +69,7 @@ LUA=lua
 LUAC=luac
 if [[ $(lua -v 2>&1) != "Lua 5.5"* ]]; then LUA=lua5.5; LUAC=luac5.5; fi
 
-# Shipped Lua: what PKGBUILD installs (the hyprland/ tree only — xdg/ and skel/ are entry/user
+# Shipped Lua: what the package installs (the hyprland/ tree only — xdg/ and skel/ are entry/user
 # files, not gated by the "global <const> *" rule below). Every Lua file: shipped + xdg + skel +
 # tools + tests.
 mapfile -t SHIPPED_LUA < <(find hyprland -name '*.lua' -type f | sort)
@@ -244,12 +244,8 @@ gate "hl.timer in shipped Lua" 'hl\.timer' hyprland --include='*.lua'
 gate "a kept bind handle" '=[[:space:]]*hl\.bind\(' hyprland --include='*.lua'
 gate "a subprocess at load" 'io\.popen|os\.execute' hyprland --include='*.lua'
 gate "hl.clear_crashed_lockscreen" 'clear_crashed_lockscreen' hyprland shortcuts.d
-# The recipe of hyprnux-hyprland is next to this package or in the recipes folder of the checkout around it; when it
-# is in neither, the two gates below go on without it.
-RECIPE=()
-if recipe=$(layout_recipe hyprnux-hyprland); then RECIPE=("$recipe"); fi
-gate "end-4 reference" 'end-4|end4|illogical|quickshell/ii|\.config/hypr/hyprland/' hyprland shortcuts.d systemd libalpm tools PKGBUILD CONTRIBUTING.md "${RECIPE[@]}"
-gate "ticket id" '\b(SHELL|OS|SET|INT|UI|PKG|ISO|DROP)-[0-9]+\b|\bD[0-9]+\b|\bI[0-9]{1,2}\b' hyprland shortcuts.d systemd libalpm tools tests skel xdg CONTRIBUTING.md PKGBUILD "${RECIPE[@]}"
+gate "end-4 reference" 'end-4|end4|illogical|quickshell/ii|\.config/hypr/hyprland/' hyprland shortcuts.d systemd libalpm tools CONTRIBUTING.md
+gate "ticket id" '\b(SHELL|OS|SET|INT|UI|PKG|ISO|DROP)-[0-9]+\b|\bD[0-9]+\b|\bI[0-9]{1,2}\b' hyprland shortcuts.d systemd libalpm tools tests skel xdg CONTRIBUTING.md
 # sleep only inside a command handed to Hyprland (an exec_cmd("…") call, or a catalog row's
 # fn = "exec_cmd"), never at load. A Lua comment may say the word: a
 # line that is only a comment is skipped, and so is a trailing comment on a line with no quote

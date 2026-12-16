@@ -7,8 +7,6 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 PKG=$(cd "$HERE/.." && pwd)
-# shellcheck source=layout.sh
-source "$HERE/layout.sh"
 SCRIPT="$PKG/hyprland/scripts/input-watch.sh"
 UNIT="$PKG/systemd/hyprnux-input-watch.service"
 if [[ $# -gt 0 ]]; then
@@ -171,11 +169,6 @@ t_wiring() {
     ! grep -qE '\bsleep\b|\btimeout\b|OnCalendar|OnUnitActiveSec' "$SCRIPT" "$UNIT"
 }
 
-# The scripts glob lives in the recipe of hyprnux-hyprland (checked only where that recipe is): $1 is its path.
-t_install_glob() {
-    grep -q 'hyprland/scripts/\*\.sh' "$1"
-}
-
 check "only add/remove of an event node triggers a rescan" t_filter
 check "one rescan per matching line" t_one_per_line
 check "udevadm monitor --udev, input subsystem" t_udevadm_args
@@ -183,11 +176,6 @@ check "hyprctl failing exits 1 at once and stops the monitor" t_hyprctl_fails
 check "the monitor ending exits 1" t_udevadm_ends
 check "an idle monitor means a waiting script, no call" t_idle_waits
 check "unit, wants link, no polling" t_wiring
-# The recipe is next to this package or in the recipes folder of the checkout around it; when it is in neither,
-# layout_recipe says so on stderr and this one check is left out, without a failure.
-if recipe=$(layout_recipe hyprnux-hyprland); then
-    check "the recipe's scripts glob installs it" t_install_glob "$recipe"
-fi
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

@@ -456,7 +456,9 @@ python3 tools/gen-keymaps.py      # regenerate tests/unit/keymaps.lua after an x
 - `tests/test-reload-guard.sh` runs the guard against fake `hyprctl`/`setpriv`/`stat`/`systemd-detect-virt`
   on a fake `/run/user` (`HYPRNUX_RUN_DIR`, and `HYPRNUX_GUARD_LIMITS` for short limits: tests only),
   its root cases in a user namespace, hostile locks and sockets included; it also checks the hooks'
-  fields and what the `hyprnux-hyprland` recipe installs. It never reaches a real session.
+  fields. It never reaches a real session. What the `hyprnux-hyprland` recipe installs (the hooks at 0644, the
+  guard and the scripts at 0755, the systemd units and drop-ins) and the two grep gates on that recipe are
+  held by the repository that assembles this component with the recipes, not by these tests.
 - `tests/test-brightness.sh` runs `scripts/brightness.sh` on fake `/sys` trees (`HYPRNUX_SYSFS`: tests
   only) with a fake `brightnessctl` that only logs: no real backlight is read or written.
 - `tests/unit/test_shell_dropin.lua` loads the shell's drop-in (`hyprland/hyprnux-shell.lua` of the shell package,
@@ -478,5 +480,7 @@ python3 tools/gen-keymaps.py      # regenerate tests/unit/keymaps.lua after an x
   `tests/unit/data/pets-dropin-standin.lua`, because that package is not copied here.
   The two combo checks of `tests/unit/test_binds.lua` read every `tools/data/foreign/*/shortcuts.d/*.json`, so a
   catalog that a package adds needs its copy there (today only the shell's).
+- `tests/layout.sh` only finds the checkout around this folder, when there is one, so that `tests/run-all.sh`
+  can look there for the Settings binaries and pages; no test of this package reads a recipe.
 - The `check()` of the `hyprnux-hyprland` recipe runs the unit tests, the goldens and the catalog check;
   that of the `hyprnux-hyprland-settings` recipe runs the utility's tests.
