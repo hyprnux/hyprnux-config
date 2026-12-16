@@ -805,18 +805,16 @@ fn walk(dir: &Path, visited: &mut Visited, found: &mut Vec<Catalog>) {
 mod tests {
     use super::*;
 
-    /// The shell's catalog, which is another package's: `None` (said on
-    /// stderr) when the shell is not in this repository.
-    fn shell_catalog_path() -> Option<PathBuf> {
+    /// The shell's catalog, which is another package's: this package's copy
+    /// of it, below `tools/data/foreign/`.
+    fn shell_catalog_path() -> PathBuf {
         // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d/hyprnux-shell.json
         crate::testing::package_path("hyprnux-shell", "shortcuts.d/hyprnux-shell.json")
     }
 
     #[test]
     fn the_shell_s_real_catalog_loads() {
-        let Some(path) = shell_catalog_path() else {
-            return;
-        };
+        let path = shell_catalog_path();
         let text = std::fs::read_to_string(path).expect("the shell catalog exists");
         let (catalog, problems) = parse_catalog(Path::new("hyprnux-shell.json"), &text).unwrap();
         assert!(problems.is_empty(), "{problems:?}");
@@ -845,9 +843,7 @@ mod tests {
 
     #[test]
     fn a_modifier_tap_is_never_offered_in_the_add_picker() {
-        let Some(path) = shell_catalog_path() else {
-            return;
-        };
+        let path = shell_catalog_path();
         let text = std::fs::read_to_string(path).expect("the shell catalog exists");
         let (catalog, _problems) = parse_catalog(Path::new("hyprnux-shell.json"), &text).unwrap();
         let catalogs = Catalogs {

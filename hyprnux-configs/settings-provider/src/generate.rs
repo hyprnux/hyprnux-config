@@ -960,17 +960,16 @@ bind("SUPER + ALT + W", hl.dsp.window.close(), { description = "Close again" })"
         );
     }
 
-    /// The shipped catalogs — the Hyprnux base's and the shell's, read in the
-    /// checkout as `catalog.rs`'s own tests do — so a test can run the
-    /// generator over every real action instead of a hand-built few. `None`
-    /// (said on stderr) when the shell is not in this repository.
-    fn shipped_catalogs() -> Option<Catalogs> {
+    /// The shipped catalogs — the Hyprnux base's and this package's copy of
+    /// the shell's, as `catalog.rs`'s own tests read them — so a test can run
+    /// the generator over every real action instead of a hand-built few.
+    fn shipped_catalogs() -> Catalogs {
         // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d
-        let shell = crate::testing::package_path("hyprnux-shell", "shortcuts.d")?;
-        Some(discover(&[
+        let shell = crate::testing::package_path("hyprnux-shell", "shortcuts.d");
+        discover(&[
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shortcuts.d"),
             shell,
-        ]))
+        ])
     }
 
     /// The generated `keybinds.lua` (guard included) and
@@ -984,9 +983,7 @@ bind("SUPER + ALT + W", hl.dsp.window.close(), { description = "Close again" })"
     /// interpreter lookup runs without one.
     #[test]
     fn the_generated_lua_parses() {
-        let Some(mut catalogs) = shipped_catalogs() else {
-            return;
-        };
+        let mut catalogs = shipped_catalogs();
         let mut file = KeybindsFile::default();
         file.disabled.push(DisabledCombo {
             modmask: 64,

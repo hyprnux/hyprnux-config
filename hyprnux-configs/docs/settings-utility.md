@@ -203,3 +203,5 @@ cargo run --manifest-path settings-provider/Cargo.toml -- dump
 ```
 
 The utility's own tests drive the commands in a child process with an isolated home (`src/testing.rs`, `src/e2e_tests.rs`).
+
+The tests that read another repository's data read this package's copy of it, below `tools/data/foreign/`, never the other repository: the shell's shortcut catalog (`hyprnux-shell/shortcuts.d/hyprnux-shell.json`), the standard's conformance lines (`standard/examples/provider-protocol/conformance.json`) and the shell's icon map. A missing copy fails the test, it is never skipped. Each copy is equal, byte for byte, to its original, which a check run where the repositories are gathered verifies; when an original changes, copy it here again.

@@ -26,72 +26,29 @@ fn checkout_root() -> Option<std::path::PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Where the package `name` may be in the checkout, in the order of the
-/// lookup: its `packages/` folder, then the repositories that hold packages
-/// of their own (`components/hyprnux-toolkit`, `components/hyprnux-pets`),
-/// then `components/<name>`, a package that is a project of its own. Empty
-/// without a checkout.
-fn package_dirs(name: &str) -> Vec<std::path::PathBuf> {
-    let Some(root) = checkout_root() else {
-        return Vec::new();
-    };
-    let components = root.join("components");
-    vec![
-        root.join("packages").join(name),
-        components.join("hyprnux-toolkit").join(name),
-        components.join("hyprnux-pets").join(name),
-        components.join("hyprnux-shell").join(name),
-        components.join(name),
-    ]
-}
-
 /// The file or folder `relative` of the package `name`, a package that is not
-/// this one: the first of its folders (`packages/` first) that has it. When
-/// the package is nowhere, a line on stderr says so and `None` comes back:
-/// the calling test then compares nothing and does not fail. When the package
-/// is there without `relative`, the test fails: that is a missing file, not a
-/// missing package.
-pub fn package_path(name: &str, relative: &str) -> Option<std::path::PathBuf> {
-    let dirs: Vec<std::path::PathBuf> = package_dirs(name)
-        .into_iter()
-        .filter(|dir| dir.is_dir())
-        .collect();
-    if dirs.is_empty() {
-        eprintln!("skipped: packages/{name}/{relative} is not in this repository");
-        return None;
-    }
-    let Some(found) = dirs
-        .iter()
-        .map(|dir| dir.join(relative))
-        .find(|path| path.exists())
-    else {
-        panic!("packages/{name} is here but has no {relative}");
-    };
-    Some(found)
+/// this one, as this package keeps it: the copy below `tools/data/foreign/`
+/// (the folder above this crate), equal to the original, so a test needs no
+/// other repository. A copy that is not there fails the test: it is never
+/// skipped.
+pub fn package_path(name: &str, relative: &str) -> std::path::PathBuf {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tools/data/foreign")
+        .join(name)
+        .join(relative);
+    assert!(
+        path.exists(),
+        "the copy tools/data/foreign/{name}/{relative} is missing from this package"
+    );
+    path
 }
 
 /// A published example of the standard, given by its path below the
-/// standard's `docs/standard` folder. That folder is not part of this crate:
-/// it is three folders up when the crate sits in `packages/` of a Hyprnux
-/// checkout or build tree, and four when it sits in the `hyprnux-config`
-/// component of such a checkout. When neither has the folder (the component
-/// stands alone), a line on stderr says so and `None` comes back: the calling
-/// test then compares nothing and does not fail. When the folder is there
-/// without the example, the test fails.
-pub fn standard_file(relative: &str) -> Option<std::path::PathBuf> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+/// standard's `docs/standard` folder, as this package keeps it: the copy
+/// below `tools/data/foreign/standard/`. See [`package_path`].
+pub fn standard_file(relative: &str) -> std::path::PathBuf {
     // hyprnux-inputs: docs/standard
-    let standard = ["../../../docs/standard", "../../../../docs/standard"]
-        .iter()
-        .map(|candidate| manifest.join(candidate))
-        .find(|folder| folder.is_dir());
-    let Some(standard) = standard else {
-        eprintln!("skipped: docs/standard/{relative} is not in this repository");
-        return None;
-    };
-    let path = standard.join(relative);
-    assert!(path.exists(), "docs/standard is here but has no {relative}");
-    Some(path)
+    package_path("standard", relative)
 }
 
 /// The real folders of `dir`.

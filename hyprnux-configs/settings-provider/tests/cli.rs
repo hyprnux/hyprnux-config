@@ -26,65 +26,20 @@ fn configs_dir() -> PathBuf {
         .to_path_buf()
 }
 
-/// The checkout around this crate: the folder that holds
-/// `packages/hyprnux-shell`, three folders up when the crate sits in
-/// `packages/hyprnux-configs/settings-provider`, four when it sits in the
-/// `hyprnux-config` component of a checkout. `None` when the component stands
-/// alone.
-fn checkout_root() -> Option<PathBuf> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    [3_usize, 4]
-        .into_iter()
-        .filter_map(|up| manifest.ancestors().nth(up))
-        .find(|root| {
-            root.join("packages/hyprnux-shell").is_dir()
-                || root.join("components/hyprnux-shell/hyprnux-shell").is_dir()
-        })
-        .map(Path::to_path_buf)
-}
-
-/// The real folders of `dir`.
-fn subfolders(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.path())
-                .filter(|path| path.is_dir())
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default()
-}
-
-/// The `name` folder of every package around this crate, one per package name
-/// (the first place that has it wins), sorted by package name: this crate's
-/// package, the folders beside it, then the checkout's `packages/` and the
-/// folders of its component repositories. Same walk as the crate's own
-/// `testing::dev_trees`, which an integration test cannot reach.
-fn dev_trees(root: &Path, name: &str) -> Vec<PathBuf> {
-    let own = configs_dir();
-    let mut folders = vec![own.clone()];
-    if let Some(beside) = own.parent() {
-        folders.extend(subfolders(beside));
-    }
+/// The catalog folders `check-shortcuts` is run over, in the order of the
+/// package names: this package's own and the copy it keeps of the shell's
+/// (`tools/data/foreign/hyprnux-shell/shortcuts.d`), so the test needs no
+/// other repository. A copy that is not there fails the test.
+fn catalog_folders() -> Vec<PathBuf> {
     // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d packages/hyprnux-shell/settings.d -- the other package's catalog and pages
-    folders.extend(subfolders(&root.join("packages")));
-    for repository in subfolders(&root.join("components")) {
-        folders.extend(subfolders(&repository));
-        folders.push(repository);
+    let folders = vec![
+        configs_dir().join("shortcuts.d"),
+        configs_dir().join("tools/data/foreign/hyprnux-shell/shortcuts.d"),
+    ];
+    for folder in &folders {
+        assert!(folder.is_dir(), "{} is missing", folder.display());
     }
-    let mut trees: Vec<(std::ffi::OsString, PathBuf)> = Vec::new();
-    for folder in folders {
-        let tree = folder.join(name);
-        let Some(package) = folder.file_name() else {
-            continue;
-        };
-        if tree.is_dir() && !trees.iter().any(|(kept, _)| kept == package) {
-            trees.push((package.to_os_string(), tree));
-        }
-    }
-    trees.sort();
-    trees.into_iter().map(|(_, tree)| tree).collect()
+    folders
 }
 
 /// The number of actions in the `*.json` catalogs directly in `folders`.
@@ -371,28 +326,23 @@ fn provider_answers_settings_on_its_standard_input() {
 
 /// The tracked catalogs against the tracked pages' categories, the
 /// report kept in `tests/golden/check-shortcuts.txt`
-/// (`HYPRNUX_GOLDEN=bless` writes it). Some catalogs belong to other
-/// packages, so the action count is read from the catalogs passed here: the
+/// (`HYPRNUX_GOLDEN=bless` writes it). One catalog belongs to another
+/// package, so the action count is read from the catalogs passed here: the
 /// golden holds the placeholder `{actions}` in its place.
 #[test]
 fn check_shortcuts_passes_on_the_tracked_catalogs() {
-    // The golden counts the shell's catalog too: without a checkout around
-    // the crate (the component alone) there is nothing to compare.
-    let Some(root) = checkout_root() else {
-        eprintln!("skipped: packages/hyprnux-shell/shortcuts.d is not in this repository");
-        return;
-    };
+    // The golden counts the shell's catalog too: this package's copy of it.
     let sandbox = Sandbox::new("check");
-    let mut args: Vec<String> = vec!["check-shortcuts".to_string()];
-    for pages in dev_trees(&root, "settings.d") {
-        args.push("--pages".to_string());
-        args.push(pages.display().to_string());
-    }
-    let catalog_folders = dev_trees(&root, "shortcuts.d");
-    for catalogs in &catalog_folders {
+    let mut args: Vec<String> = vec![
+        "check-shortcuts".to_string(),
+        "--pages".to_string(),
+        configs_dir().join("settings.d").display().to_string(),
+    ];
+    let folders = catalog_folders();
+    for catalogs in &folders {
         args.push(catalogs.display().to_string());
     }
-    let actions = catalog_actions(&catalog_folders);
+    let actions = catalog_actions(&folders);
     assert!(actions > 0, "the catalogs hold no action");
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = sandbox.command(&args).output().unwrap();

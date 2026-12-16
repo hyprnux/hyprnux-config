@@ -585,15 +585,12 @@ mod tests {
     }
 
     /// The standard's conformance lines
-    /// (`docs/standard/examples/provider-protocol/conformance.json`), with
-    /// this provider's format in place of their `myfmt`.
+    /// (`docs/standard/examples/provider-protocol/conformance.json`, read
+    /// from this package's copy of the file), with this provider's format in
+    /// place of their `myfmt`.
     #[test]
     fn the_published_conformance_lines_hold() {
-        let Some(path) =
-            crate::testing::standard_file("examples/provider-protocol/conformance.json")
-        else {
-            return;
-        };
+        let path = crate::testing::standard_file("examples/provider-protocol/conformance.json");
         let text = std::fs::read_to_string(&path).unwrap();
         let conformance: Value = serde_json::from_str(&text).unwrap();
         let mine = |text: &str| text.replace("myfmt", FORMAT);

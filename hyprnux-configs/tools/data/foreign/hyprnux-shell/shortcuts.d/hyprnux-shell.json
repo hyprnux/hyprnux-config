@@ -1,0 +1,122 @@
+{
+  "source": "hyprnux-shell",
+  "actions": [
+    {
+      "id": "launcherTap",
+      "icon": "rocket-launch",
+      "shortLabel": "$shell.shortcuts.short.launcherTap",
+      "essential": true,
+      "kind": "modifierTap",
+      "global": "quickshell:launcherToggleRelease",
+      "interrupt": "quickshell:launcherToggleInterrupt",
+      "label": "$shell.shortcuts.launcherTap",
+      "description": "App: Toggle launcher",
+      "defaults": ["SUPER + Super_L", "SUPER + Super_R"]
+    },
+    {
+      "id": "launcherToggle",
+      "icon": "rocket-launch",
+      "global": "quickshell:launcherToggle",
+      "label": "$shell.shortcuts.launcherToggle",
+      "description": "App: Toggle launcher (chord)",
+      "defaults": ["SUPER + Space"]
+    },
+    {
+      "id": "clipboardToggle",
+      "icon": "clipboard-text",
+      "shortLabel": "$shell.shortcuts.short.clipboardToggle",
+      "essential": true,
+      "global": "quickshell:clipboardToggle",
+      "label": "$shell.shortcuts.clipboardToggle",
+      "description": "Utilities: Toggle clipboard history",
+      "defaults": ["SUPER + V"]
+    },
+    {
+      "id": "emojiToggle",
+      "icon": "smiley",
+      "shortLabel": "$shell.shortcuts.short.emojiToggle",
+      "essential": true,
+      "global": "quickshell:emojiToggle",
+      "label": "$shell.shortcuts.emojiToggle",
+      "description": "App: Pick an emoji",
+      "defaults": ["SUPER + CTRL + Space"]
+    },
+    {
+      "id": "notificationCenterToggle",
+      "icon": "bell",
+      "global": "quickshell:notificationCenterToggle",
+      "label": "$shell.shortcuts.notificationCenterToggle",
+      "description": "Shell: Toggle notification center",
+      "defaults": ["SUPER + N"]
+    },
+    {
+      "id": "controlCenterToggle",
+      "icon": "toggle-right",
+      "global": "quickshell:controlCenterToggle",
+      "label": "$shell.shortcuts.controlCenterToggle",
+      "description": "Shell: Toggle control center",
+      "defaults": ["SUPER + C"]
+    },
+    {
+      "id": "dashboardToggle",
+      "icon": "layout",
+      "global": "quickshell:dashboardToggle",
+      "label": "$shell.shortcuts.dashboardToggle",
+      "description": "Shell: Toggle dashboard",
+      "defaults": ["SUPER + A"]
+    },
+    {
+      "id": "shortcutsToggle",
+      "icon": "keyboard",
+      "shortLabel": "$shell.shortcuts.short.shortcutsToggle",
+      "global": "quickshell:shortcutsToggle",
+      "label": "$shell.shortcuts.shortcutsToggle",
+      "description": "Shell: Show keyboard shortcuts",
+      "defaults": ["SUPER + SHIFT + code:61", "SUPER + code:61"]
+    },
+    {
+      "id": "lock",
+      "icon": "lock",
+      "shortLabel": "$shell.shortcuts.short.lock",
+      "essential": true,
+      "global": "quickshell:lock",
+      "label": "$shell.shortcuts.lock",
+      "description": "Session: Lock",
+      "defaults": ["SUPER + L"]
+    },
+    {
+      "id": "regionScreenshot",
+      "icon": "selection",
+      "shortLabel": "$shell.shortcuts.short.regionScreenshot",
+      "essential": true,
+      "global": "quickshell:regionScreenshot",
+      "label": "$shell.shortcuts.regionScreenshot",
+      "description": "Capture: Select a region to capture",
+      "defaults": ["SUPER + SHIFT + S"]
+    },
+    {
+      "id": "regionOcr",
+      "icon": "text-aa",
+      "global": "quickshell:regionOcr",
+      "label": "$shell.shortcuts.regionOcr",
+      "description": "Capture: Copy text from a region",
+      "defaults": ["SUPER + SHIFT + X"]
+    },
+    {
+      "id": "screenScreenshot",
+      "icon": "monitor",
+      "global": "quickshell:screenScreenshot",
+      "label": "$shell.shortcuts.screenScreenshot",
+      "description": "Capture: Capture the focused monitor",
+      "defaults": ["Print"]
+    },
+    {
+      "id": "desktopScreenshot",
+      "icon": "desktop",
+      "global": "quickshell:desktopScreenshot",
+      "label": "$shell.shortcuts.desktopScreenshot",
+      "description": "Capture: Capture every monitor",
+      "defaults": ["CTRL + Print"]
+    }
+  ]
+}

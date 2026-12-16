@@ -1,0 +1,36 @@
+{
+  "about": "Lines any external provider of protocol 1 answers the same way, whatever its format, when it is declared for the format myfmt: send each request line on its standard input, in order, and compare each answer line with the case's answer: every field the case gives must be in the answer with that value, and an array must hold every element the case lists (in any order, among others). A message is never compared.",
+  "format": "myfmt",
+  "cases": [
+    {
+      "name": "hello names protocol 1, the format, and at least accepts, get and apply",
+      "request": "{\"hyprnuxProvider\":1,\"id\":0,\"op\":\"hello\",\"params\":{\"engine\":\"hyprnux-settings/0.9.0\",\"protocols\":[1]}}",
+      "answer": {"id": 0, "result": {"protocol": 1, "formats": ["myfmt"], "ops": ["accepts", "get", "apply"]}}
+    },
+    {
+      "name": "an op of a later protocol",
+      "request": "{\"hyprnuxProvider\":1,\"id\":1,\"op\":\"rename\",\"params\":{}}",
+      "answer": {"id": 1, "error": {"code": "op.unsupported"}}
+    },
+    {
+      "name": "another protocol",
+      "request": "{\"hyprnuxProvider\":2,\"id\":2,\"op\":\"accepts\",\"params\":{\"bytes\":null,\"format\":\"myfmt\",\"options\":{}}}",
+      "answer": {"id": 2, "error": {"code": "protocol.unsupported"}}
+    },
+    {
+      "name": "a format it does not write",
+      "request": "{\"hyprnuxProvider\":1,\"id\":3,\"op\":\"accepts\",\"params\":{\"bytes\":null,\"format\":\"yourfmt\",\"options\":{}}}",
+      "answer": {"id": 3, "error": {"code": "format.unsupported"}}
+    },
+    {
+      "name": "a file that does not exist is accepted and created",
+      "request": "{\"hyprnuxProvider\":1,\"id\":4,\"op\":\"accepts\",\"params\":{\"bytes\":null,\"format\":\"myfmt\",\"options\":{}}}",
+      "answer": {"id": 4, "result": {"ok": true}}
+    },
+    {
+      "name": "get answers every key asked for, null for an absent one",
+      "request": "{\"hyprnuxProvider\":1,\"id\":5,\"op\":\"get\",\"params\":{\"bytes\":null,\"format\":\"myfmt\",\"keys\":[\"absent\"],\"options\":{}}}",
+      "answer": {"id": 5, "result": {"values": {"absent": null}}}
+    }
+  ]
+}
