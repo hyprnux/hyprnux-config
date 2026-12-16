@@ -212,7 +212,12 @@ scrolls or floats is enough to act. The path unit watches both files.
   same, its state is written twice at most. The decision is made again on `window.open`, `window.active`,
   `window.close`, `window.move_to_workspace` and right after every layout message the shortcuts send (`scroll_action`
   and `focus_action`: the focus of a column, `swapcol`, `colresize`), because the sides follow the scroll position; a
-  box or a monitor that does not read changes nothing, and a resize by the mouse has no event of its own.
+  box or a monitor that does not read changes nothing, and a resize by the mouse has no event of its own. A focus
+  event (a click: `window.active`, `window.open`, and `window.update_rules`, which the rule of a prediction fires
+  before the scroll) comes before Hyprland scrolls the strip, so it predicts instead of measuring (`forecast`): when
+  `scrolling:focus_fit_method` is 1 and the active column is cut with less than `scrolling:follow_min_visible` of it in
+  the work area, the sides are those the strip will have with that column against the edge it was cut at. The touchpad
+  scrolls the strip natively, with no event: only the next focus corrects that.
   The peek gives way to a window that fills its desk: while the ACTIVE window of a scrolling desk with a peek is
   maximized (`fullscreen` = 1) or in fake fullscreen (`fullscreen` = 0 and `fullscreen_client` = 2: the bind
   SUPER + ALT + F, `fullscreen_state` client 3, internal 0), the desk's margins are the plain ones (`M.plain_struts`:

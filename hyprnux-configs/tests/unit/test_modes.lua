@@ -953,6 +953,129 @@ return function(T)
         T.eq(sim.runtime_errors(), {})
     end)
 
+    -- A focus event (a click) comes before Hyprland scrolls the strip, so the boxes it finds are the ones from before:
+    -- when the active column is cut with little of it showing, the sides are predicted (forecast in lib/modes.lua).
+    -- The sim answers the two options only when a test says so.
+    local function fit_options(sim, method, visible)
+        local get = sim.G.hl.get_config
+        sim.G.hl.get_config = function(key)
+            if key == "scrolling:focus_fit_method" then return method end
+            if key == "scrolling:follow_min_visible" then return visible end
+            return get(key)
+        end
+    end
+
+    T.test("modes: a click on the first column, cut on the left, gets the peek of where it will stand (fit method 1 only)", function()
+        for _, case in ipairs({
+            { method = 1, visible = 0.4, want = RIGHT, what = "fit: the first column will stand at the left edge: a neighbor on the right only" },
+            { method = 0, visible = 0.4, want = LEFT, what = "another fit method: measured, the column is still cut" },
+            { method = nil, visible = 0.4, want = LEFT, what = "the method does not read: measured" },
+            { method = 1, visible = nil, want = LEFT, what = "the threshold does not read: measured" },
+        }) do
+            local sim = new('return { mode = "scrolling" }')
+            fit_options(sim, case.method, case.visible)
+            local d7 = desk(7)
+            local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+            local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+            local loaded = margin_rules(sim)
+            lay(trio, "both", -1125) -- the view on b and c: c's box is whole in the work area, so it is measured
+            sim.emit("window.active", c)
+            T.eq(struts(sim)[7], LEFT, "the view on the last two")
+            -- the click on a, the pixels from before the scroll: its box -1054 to 93, the work area 93 to 2387, nothing of
+            -- it shows (0 < 0.4); a will stand against the left edge: no column before it, 3 x 1147 of 2294 from it on
+            lay(trio, "left", -1147)
+            sim.emit("window.active", a)
+            T.eq(struts(sim)[7], case.want, case.what)
+            T.eq(margin_rules(sim), loaded + (case.want == RIGHT and 2 or 1), case.what)
+            T.eq(sim.runtime_errors(), {})
+        end
+    end)
+
+    T.test("modes: window.update_rules, fired by the rule of a prediction, predicts too and does not undo it before the scroll", function()
+        local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 1, 0.4)
+        local d7 = desk(7)
+        local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+        local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+        local loaded = margin_rules(sim)
+        lay(trio, "both", -1125) -- the view on b and c
+        sim.emit("window.active", c)
+        T.eq(struts(sim)[7], LEFT)
+        lay(trio, "left", -1147) -- the click on a: the pixels from before the scroll
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], RIGHT, "predicted")
+        d7.last_window = a -- a is the desk's active window now
+        sim.emit("window.update_rules", a) -- the refresh of that rule, the boxes still the old ones: measured, it would say left
+        T.eq(struts(sim)[7], RIGHT, "predicted again, the same verdict")
+        T.eq(margin_rules(sim), loaded + 2, "nothing written")
+        lay(trio, "right") -- the strip has scrolled: a against the left edge, its box 49 to 1196, whole in the work area
+        sim.emit("window.update_rules", a)
+        T.eq(struts(sim)[7], RIGHT, "measured: c ends at 3485, past 2393, and a starts at 54")
+        T.eq(margin_rules(sim), loaded + 2, "nothing written")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: the same scene reached by our own dispatch is measured, the strip having been scrolled by then", function()
+        local r = rig('return { mode = "scrolling" }')
+        fit_options(r.sim, 1, 0.4)
+        local d1 = desk(1)
+        local a, b, c = window("0xa1", d1), window("0xb1", d1), window("0xc1", d1)
+        local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+        local loaded = margin_rules(r.sim)
+        lay(trio, "both", -1125)
+        r.sim.emit("window.active", c)
+        T.eq(struts(r.sim)[1], LEFT)
+        lay(trio, "left", -1147) -- a is still cut on the left in what is read
+        r.win = a
+        T.eq(r.press("SUPER + mouse_down"), { "layout{focus l}" })
+        T.eq(struts(r.sim)[1], LEFT, "measured: a at -1049 starts before the usable area, c ends at 2382")
+        T.eq(margin_rules(r.sim), loaded + 1, "nothing written")
+        T.eq(r.sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a click on the last column, cut on the right, gets the peek on the left only", function()
+        local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 1, 0.4)
+        local d7 = desk(7)
+        local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+        local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+        local loaded = margin_rules(sim)
+        lay(trio, "both") -- the view on a and b: whole, measured
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], RIGHT)
+        -- the click on c, the pixels from before the scroll: its box 2343 to 3490, the work area 49 to 2343, nothing of
+        -- it shows; c will stand against the right edge: no column after it, 3 x 1147 of 2294 up to it
+        lay(trio, "right")
+        sim.emit("window.active", c)
+        T.eq(struts(sim)[7], LEFT, "the measure would say right")
+        T.eq(margin_rules(sim), loaded + 2)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a cut column that still shows more than follow_min_visible does not scroll: measured", function()
+        for _, case in ipairs({
+            { visible = 0.4, want = sides(49), writes = 2, what = "0.651 of a shows: measured, a neighbor on both sides" },
+            { visible = 0.7, want = RIGHT, writes = 1, what = "0.651 is under 0.7: predicted, a will stand at the left edge" },
+        }) do
+            local sim = new('return { mode = "scrolling" }')
+            fit_options(sim, 1, case.visible)
+            local d7 = desk(7)
+            local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+            local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+            local loaded = margin_rules(sim)
+            lay(trio, "both")
+            sim.emit("window.active", a)
+            T.eq(struts(sim)[7], RIGHT)
+            -- a's box -351 to 796, the work area 49 to 2343: (796 - 49) / 1147 = 0.651 of it shows. Measured: a at -346
+            -- starts before 43, c at 1948 ends at 3085, past 2393
+            lay(trio, "right", -400)
+            sim.emit("window.active", a)
+            T.eq(struts(sim)[7], case.want, case.what)
+            T.eq(margin_rules(sim), loaded + case.writes, case.what)
+            T.eq(sim.runtime_errors(), {})
+        end
+    end)
+
     -- Every scrolling bind: what a press dispatches on a scrolling workspace (1), on a tiling one (2)
     -- and with no window. EVENT is what the catalog's layout binds send after a layout change.
     local EVENT = "event{hyprnux-layout}"

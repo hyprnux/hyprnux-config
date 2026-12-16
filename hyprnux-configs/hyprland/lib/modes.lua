@@ -188,12 +188,18 @@ M.SCROLLING_OPTIONS = { column_width = 0.5, explicit_column_widths = "0.333, 0.5
 -- when a window opens, closes, moves, becomes the active one or changes state, and right after each layout message
 -- this file sends (scroll_action and focus_action: focus, swapcol, colresize), when the layout may not be redone yet:
 -- window.update_rules, which follows every refresh, is then the one that corrects it, and the next focus change
--- otherwise. A resize by the mouse has no event of its own: the same. It is a workspace rule again, at runtime (install, sync_desk): only that desk, only with a peek,
--- never another mode. A margin moves and resizes the windows, which fires the events again: while the order of a desk
--- (the active window, the columns by x, their fractions to a twentieth) does not change, its margins are written twice
--- at most (the correction after a layout, and no endless alternation). In fake fullscreen the layout does not change
--- the column, so the window fills the work area only in a column of the full width. The geometry that follows is
--- proved on a real Hyprland by the bench scenario snap/peek-fullscreen, not before.
+-- otherwise. A resize by the mouse has no event of its own: the same. A focus EVENT (a click) comes before Hyprland
+-- scrolls the strip, so the boxes it reads are the old ones: when the active column is cut and less of it shows than
+-- scrolling:follow_min_visible, with scrolling:focus_fit_method 1, the event predicts the sides the strip will have
+-- with that column against the edge it was cut at (forecast) instead of measuring; window.update_rules, which the
+-- rule it writes fires, predicts too, so that it does not undo that before the scroll (once the strip is scrolled the
+-- column is whole and forecast leaves it to the measure). The touchpad scrolls the strip natively, with no event at
+-- all: only the next focus corrects that. It is a workspace rule again, at runtime (install, sync_desk): only that
+-- desk, only with a peek, never another mode. A margin moves and resizes the windows, which fires the events again:
+-- while the order of a desk (the active window, the columns by x, their fractions to a twentieth) does not change,
+-- its margins are written twice at most (the correction after a layout, and no endless alternation). In fake
+-- fullscreen the layout does not change the column, so the window fills the work area only in a column of the full
+-- width. The geometry that follows is proved on a real Hyprland by the bench scenario snap/peek-fullscreen, not before.
 function M.struts(peek, gaps, column)
     return { top = gaps.top, right = peek + column.left, bottom = gaps.bottom, left = peek + column.right }
 end
@@ -557,6 +563,41 @@ function M.new(api)
         return out
     end
 
+    -- The sides the desk will have once Hyprland has scrolled to the active column, for a focus EVENT: it comes before
+    -- the scroll (a click), so the boxes read are still the ones from before it. Hyprland scrolls (scrolling:focus_fit_method
+    -- 1, "fit") only when less than scrolling:follow_min_visible of the column's width shows in the work area x0 to x1
+    -- (the usable area less the margins in force), and puts the column against the edge it was cut at: the left edge
+    -- has a neighbor when a column comes before it, the right edge when the columns from it on overflow `work`
+    -- (the sum of their fractions), and the other way round. `cols` come sorted by x, each with its fraction `f` in
+    -- pixels; `address` is the active window's. nil (the caller measures) when an option does not read, the column
+    -- shows enough, is whole in the work area, is cut on both sides, or is not found.
+    local function forecast(area, cols, address, x0, x1, work, column)
+        local function option(key)
+            local ok, v = pcall(hl.get_config, key)
+            if ok then return area.num(v) end
+        end
+        local follow = option("scrolling:follow_min_visible")
+        if option("scrolling:focus_fit_method") ~= 1 or follow == nil then return nil end
+        local k
+        for i, c in ipairs(cols) do
+            for _, id in ipairs(c.ids) do
+                if id == address then k = i end
+            end
+        end
+        if k == nil then return nil end
+        local box_l, box_r = cols[k].x - column.left, cols[k].x + cols[k].width + column.right
+        local cut_left, cut_right = box_l < x0 - 1, box_r > x1 + 1
+        if cut_left == cut_right then return nil end
+        if math.max(0, math.min(box_r, x1) - math.max(box_l, x0)) / (box_r - box_l) >= follow then return nil end
+        local function share(from, to)
+            local sum = 0
+            for i = from, to do sum = sum + cols[i].f end
+            return sum / work > M.PEEK_OVERFLOW
+        end
+        if cut_left then return k > 1, share(k, #cols) end
+        return share(1, k), k < #cols
+    end
+
     -- The sides of desk `id` (ws) that have a neighbor to show, from the tiled windows `wins`: left, right (booleans) and
     -- the order of the desk, a text (see sync_desk); nil when it cannot be told (the monitor, or the box of a window not
     -- laid out yet, does not read). The work area is the monitor less its reserved area and less the margins in force
@@ -565,8 +606,9 @@ function M.new(api)
     -- of the margins. When the columns overflow it, a column whose window starts before the left edge of the usable
     -- area (the monitor less its reserved area: the margins do not move it) has a neighbor on the left, one that ends
     -- after its right edge has one on the right, a pixel of rounding apart. The monitor is the desk's, else the one of
-    -- a window of it. `active` is the desk's active window, or false.
-    local function neighbors(ws, id, wins, active)
+    -- a window of it. `active` is the desk's active window, or false. With `predict` (a focus event, see forecast) the
+    -- sides are the ones the strip will have once Hyprland has scrolled to the active column, not the measured ones.
+    local function neighbors(ws, id, wins, active, predict)
         local area = require(api.base .. "/lib/monitor_area")
         local view = area.monitor_of(read(ws, "monitor"))
         for _, w in ipairs(wins) do
@@ -597,14 +639,20 @@ function M.new(api)
         table.sort(cols, function(p, q) return p.x < q.x end)
         local asked, left, right, order = 0, false, false, { tostring(read(active, "address")) }
         for _, c in ipairs(cols) do
-            local f = c.width + column.left + column.right
-            asked = asked + f
+            c.f = c.width + column.left + column.right
+            asked = asked + c.f
             table.sort(c.ids)
-            order[#order + 1] = table.concat(c.ids, ",") .. ":" .. math.floor(f / work * 20 + 0.5)
+            order[#order + 1] = table.concat(c.ids, ",") .. ":" .. math.floor(c.f / work * 20 + 0.5)
             if c.x < usable.x - 1 then left = true end
             if c.x + c.width > usable.x + usable.w + 1 then right = true end
         end
-        if asked / work <= M.PEEK_OVERFLOW then left, right = false, false end
+        if asked / work <= M.PEEK_OVERFLOW then
+            left, right = false, false
+        elseif predict then
+            local l, r = forecast(area, cols, tostring(read(active, "address")), usable.x + out.left,
+                usable.x + usable.w - out.right, work, column)
+            if l ~= nil then left, right = l, r end
+        end
         return left, right, table.concat(order, "|")
     end
 
@@ -620,7 +668,9 @@ function M.new(api)
     -- while it stays the same the state is written twice at most (guard[id].n), and a new signature starts again.
     -- A floating window (a dialog, a menu) is not in the layout: its focus changes nothing, the desk keeps the margins
     -- of the window it lays out, and it is not counted. No timer.
-    function self.sync_desk(ws, active, ignore)
+    -- `predict` is set by the focus events (window.active, window.open) and by window.update_rules, which the rule of a
+    -- prediction fires: see forecast. The ways that follow our own dispatch (sync_active) measure.
+    function self.sync_desk(ws, active, ignore, predict)
         local id = workspace_id(ws)
         if not id or not peek_ids[id] then return end
         if active == nil then active = read(ws, "last_window") end
@@ -630,7 +680,7 @@ function M.new(api)
             local wins = tiled_windows(id, ignore)
             if wins == nil then return end
             if #wins > 1 then
-                left, right, order = neighbors(ws, id, wins, active)
+                left, right, order = neighbors(ws, id, wins, active, predict)
                 if left == nil then return end
             end
         end
@@ -651,12 +701,13 @@ function M.new(api)
 
     -- A window whose state may have changed: it counts when it is the active window of its desk (a window behind
     -- another one has no say; its turn comes with its window.active).
-    function self.sync_window(win)
+    -- `predict` as in sync_desk.
+    function self.sync_window(win, predict)
         local ws = read(win, "workspace")
         local id = workspace_id(ws)
         if not id or not peek_ids[id] then return end
         if not same_window(read(ws, "last_window"), win) then return end
-        self.sync_desk(ws, win)
+        self.sync_desk(ws, win, nil, predict)
     end
 
     -- The desk of the active window, again: after a layout message of ours (scroll_action, focus_action: the focus of
@@ -814,14 +865,15 @@ function M.new(api)
         --   window.active        another window is now the desk's active one (it fills the desk or it does not)
         --   window.fullscreen   the compositor's state changed (maximized, real fullscreen), not the client's alone
         --   window.update_rules  the only event that follows the client's state (fake fullscreen); it fires for
-        --                        every window at every refresh, so sync_window leaves at once when nothing changed
+        --                        every window at every refresh, so sync_window leaves at once when nothing changed;
+        --                        it predicts too (forecast), so as not to undo the prediction of a click before the scroll
         --   window.close         a window of a desk closed (not counted, whether or not it is still listed)
         --   window.move_to_workspace and config.reloaded: the desks are read again
         if next(peek_ids) == nil then return end
-        hl.on("window.open", function(win) self.sync_desk(read(win, "workspace"), win) end)
-        hl.on("window.active", function(win) self.sync_desk(read(win, "workspace"), win) end)
+        hl.on("window.open", function(win) self.sync_desk(read(win, "workspace"), win, nil, true) end)
+        hl.on("window.active", function(win) self.sync_desk(read(win, "workspace"), win, nil, true) end)
         hl.on("window.fullscreen", function(win) self.sync_window(win) end)
-        hl.on("window.update_rules", function(win) self.sync_window(win) end)
+        hl.on("window.update_rules", function(win) self.sync_window(win, true) end)
         hl.on("window.close", function(win) self.window_closed(win) end)
         hl.on("window.move_to_workspace", function() self.sync_all() end)
         hl.on("config.reloaded", function() self.sync_all() end)
