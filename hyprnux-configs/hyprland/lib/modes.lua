@@ -570,7 +570,9 @@ function M.new(api)
         local ws = read(win, "workspace")
         local id = workspace_id(ws)
         if not id or not peek_ids[id] then return end
-        self.sync_desk(ws, same_window(read(ws, "last_window"), win) and false or nil, win)
+        local active = nil -- the desk's last focused window, unless it is the one that closes
+        if same_window(read(ws, "last_window"), win) then active = false end
+        self.sync_desk(ws, active, win)
     end
 
     -- Layout options and window rules of the config. Called by defaults/rules/modes.lua before every
