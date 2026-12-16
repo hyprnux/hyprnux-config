@@ -168,27 +168,32 @@ M.SCROLLING_OPTIONS = { column_width = 0.5, explicit_column_widths = "0.333, 0.5
 -- 56 gives 56 px, 120 gives 120 px). The top and the bottom keep the config's gaps_out. `gaps` is
 -- lib/monitor_area's gaps_now() and `column` its column_gaps(); the result is the gaps_out of a workspace rule.
 --
--- The peek gives way where it is of no use: the work area is the monitor less these margins, and a maximized window
--- or one in fake fullscreen is laid out in all of it, so it would lose the peek on each side for neighbours that are
--- not shown. Nor is there a neighbor to show while every column fits the work area (a lone window, two columns of
--- half, three of a third): the margin is there only when the columns of the desk OVERFLOW it (`overflows`). The
--- tiled windows (mapped, not floating) are grouped by their x into columns (windows stacked in one column count once,
--- with the widest of them), and what the columns ask, their window widths plus the edges a column keeps (`column`),
--- is compared with the work area: the monitor less its reserved area and less the margins in force on that desk (the
--- peek's or the plain ones, told by `lifted`). A column of the fraction f has a window of f x work area less its
--- edges, in both states, so that ratio is the same with the margin on or lifted: no flapping, unlike a comparison
--- of pixels with the screen. The desk overflows above M.PEEK_OVERFLOW. A desk with at most one tiled window is lifted
--- without a measure (a lone window has no neighbor; a desk with no window is lifted too, so that its first window
--- does not open narrow); when the monitor or a box cannot be read (a window not laid out yet) the desk stays as it
--- is until the next event. While the ACTIVE window of a desk fills it (maximized or in fake fullscreen), the margins
--- are the plain ones (M.plain_struts, the user's gaps_out) whatever the columns. The decision is made again when a
--- window opens, closes, moves, becomes the active one or changes state, and right after the width keys of this file
--- (SCROLLING_ACTIONS, colresize), when the layout may not be redone yet: window.update_rules, which follows every
--- refresh, is then the one that corrects it, and the next focus change otherwise. A resize by the mouse has no event of
--- its own: the same. It is a workspace rule again, at runtime (install, sync_desk): only that desk, only with a peek,
--- never another mode. In fake fullscreen the layout does not change the column, so the window fills the work area only
--- in a column of the full width. The geometry that follows is proved on a real Hyprland by the bench scenario
--- snap/peek-fullscreen, not before.
+-- The peek gives way where it is of no use. A maximized window or one in fake fullscreen is laid out in all of the work
+-- area, so it would lose the peek on each side for neighbours that are not shown. Nor is there a neighbor to show while
+-- every column fits the work area (a lone window, two columns of half, three of a third): the columns must OVERFLOW it
+-- (`neighbors`). The tiled windows (mapped, not floating) are grouped by their x into columns (windows stacked in one
+-- column count once, with the widest of them), and what the columns ask, their window widths plus the edges a column
+-- keeps (`column`), is compared with the work area: the monitor less its reserved area and less the margins in force
+-- on that desk. A column of the fraction f has a window of f x work area less its edges, in the four states of the
+-- margins (M.side_struts below), so that ratio is the same whichever margins are on: no flapping, unlike a comparison
+-- of pixels with the screen. The desk overflows above M.PEEK_OVERFLOW. The margin is then set PER SIDE: on the left
+-- when a column starts before the left edge of the usable area of the screen (the monitor less its reserved area, a
+-- reference the margins do not move), on the right when one ends after its right edge; at the edge of the strip a side
+-- has the ordinary margin. As the columns are fractions of the work area, they widen a little (the margin given back)
+-- when the view reaches an edge of the strip, and narrow again on leaving it. A desk with at most one tiled window has
+-- the plain margins without a measure (a lone window has no neighbor; a desk with no window too, so that its first
+-- window does not open narrow); when the monitor or a box cannot be read (a window not laid out yet) the desk stays
+-- as it is until the next event. While the ACTIVE window of a desk fills it (maximized or in fake fullscreen), the
+-- margins are the plain ones (M.plain_struts, the user's gaps_out) whatever the columns. The decision is made again
+-- when a window opens, closes, moves, becomes the active one or changes state, and right after each layout message
+-- this file sends (scroll_action and focus_action: focus, swapcol, colresize), when the layout may not be redone yet:
+-- window.update_rules, which follows every refresh, is then the one that corrects it, and the next focus change
+-- otherwise. A resize by the mouse has no event of its own: the same. It is a workspace rule again, at runtime (install, sync_desk): only that desk, only with a peek,
+-- never another mode. A margin moves and resizes the windows, which fires the events again: while the order of a desk
+-- (the active window, the columns by x, their fractions to a twentieth) does not change, its margins are written twice
+-- at most (the correction after a layout, and no endless alternation). In fake fullscreen the layout does not change
+-- the column, so the window fills the work area only in a column of the full width. The geometry that follows is
+-- proved on a real Hyprland by the bench scenario snap/peek-fullscreen, not before.
 function M.struts(peek, gaps, column)
     return { top = gaps.top, right = peek + column.left, bottom = gaps.bottom, left = peek + column.right }
 end
@@ -199,6 +204,18 @@ end
 -- cannot be unset, so these are written out, and the peek's again as soon as the window leaves that state.
 function M.plain_struts(gaps)
     return { top = gaps.top, right = gaps.right, bottom = gaps.bottom, left = gaps.left }
+end
+
+-- The margins of a desk whose peek is on one side only, on both, or on none (left and right: whether that side has
+-- the peek): the side with it has M.struts' margin, the other the ordinary one (gaps.left, gaps.right); the top and
+-- the bottom are the user's. With both false these are M.plain_struts, with both true M.struts.
+function M.side_struts(peek, gaps, column, left, right)
+    local both = M.struts(peek, gaps, column)
+    return {
+        top = gaps.top, bottom = gaps.bottom,
+        left = left and both.left or gaps.left,
+        right = right and both.right or gaps.right,
+    }
 end
 
 -- A desk overflows when the columns ask for more than this times the work area. Above 1 on purpose: the sizes
@@ -387,10 +404,12 @@ end
 function M.new(api)
     local self = { SCROLLING_FOCUS = M.SCROLLING_FOCUS }
     local cfg, loaded, snap
-    -- The desks that carry the margins of the peek (id → true), and among them the ones whose margins are lifted
-    -- right now (id → true): their active window fills them. Both belong to this run of the config: a reload
-    -- starts from the peek everywhere and config.reloaded looks again.
-    local peek_ids, lifted = {}, {}
+    -- The desks that carry the margins of the peek (id → true); the sides of each that have the peek right now
+    -- (id → { left, right }, absent: both, what the load writes); and per desk the guard against an endless
+    -- alternation (id → { sig, n }, see sync_desk). All belong to this run of the config: a reload starts from the
+    -- peek everywhere and config.reloaded looks again.
+    local peek_ids, sides, guard = {}, {}, {}
+    local BOTH = { left = true, right = true }
 
     -- What the theme level said, once per run: each bad value is reported under the file's name, and a step
     -- of report_text tells how it went (only for a file that is there). A key this base does not know only
@@ -513,14 +532,13 @@ function M.new(api)
         if type(api.after_load) == "function" then api.after_load(put) else put() end
     end
 
-    -- The margins of one desk again, at runtime: the plain ones when `lift`, the peek's otherwise. A workspace rule
-    -- of an id already ruled merges into it (Hyprland's replaceOrAdd), so the layout rule of the desk stays, and the
-    -- layout is made again by the refresh the rule asks for (a moment later, never inside this call). The gaps are
-    -- read now: they are the ones the config loaded with.
-    local function put_margins(id, lift)
+    -- The margins of one desk again, at runtime: the peek on the sides `left` and `right` say, the ordinary margin on
+    -- the others (M.side_struts). A workspace rule of an id already ruled merges into it (Hyprland's replaceOrAdd), so
+    -- the layout rule of the desk stays, and the layout is made again by the refresh the rule asks for (a moment later,
+    -- never inside this call). The gaps are read now: they are the ones the config loaded with.
+    local function put_margins(id, left, right)
         local area = require(api.base .. "/lib/monitor_area")
-        local gaps = area.gaps_now()
-        local out = lift and M.plain_struts(gaps) or M.struts(self.config().peek, gaps, area.column_gaps())
+        local out = M.side_struts(self.config().peek, area.gaps_now(), area.column_gaps(), left, right)
         hl.workspace_rule({ workspace = tostring(id), gaps_out = out })
     end
 
@@ -539,13 +557,16 @@ function M.new(api)
         return out
     end
 
-    -- Whether the columns of the tiled windows `wins` of desk `id` (ws) ask for more than the work area gives: true or
-    -- false, nil when it cannot be told (the monitor, or the box of a window not laid out yet, does not read). The
-    -- work area is the monitor less its reserved area and less the margins in force on the desk (the peek's, or the
-    -- plain ones when `lifted`); a column of the fraction f is f x that wide, its window less the edges `column` keeps,
-    -- so the ratio (the widths + one pair of edges per column) / work area is f summed, with the margin on or off.
-    -- The monitor is the desk's, else the one of a window of it.
-    local function overflows(ws, id, wins)
+    -- The sides of desk `id` (ws) that have a neighbor to show, from the tiled windows `wins`: left, right (booleans) and
+    -- the order of the desk, a text (see sync_desk); nil when it cannot be told (the monitor, or the box of a window not
+    -- laid out yet, does not read). The work area is the monitor less its reserved area and less the margins in force
+    -- on the desk (sides[id]); a column of the fraction f is f x that wide, its window less the edges `column` keeps, so
+    -- the ratio (the widths + one pair of edges per column) / work area is the same sum of fractions in the four states
+    -- of the margins. When the columns overflow it, a column whose window starts before the left edge of the usable
+    -- area (the monitor less its reserved area: the margins do not move it) has a neighbor on the left, one that ends
+    -- after its right edge has one on the right, a pixel of rounding apart. The monitor is the desk's, else the one of
+    -- a window of it. `active` is the desk's active window, or false.
+    local function neighbors(ws, id, wins, active)
         local area = require(api.base .. "/lib/monitor_area")
         local view = area.monitor_of(read(ws, "monitor"))
         for _, w in ipairs(wins) do
@@ -553,9 +574,10 @@ function M.new(api)
             view = area.monitor_of(read(w, "monitor"))
         end
         if not view then return nil end
-        local gaps, column = area.gaps_now(), area.column_gaps()
-        local out = lifted[id] == true and M.plain_struts(gaps) or M.struts(self.config().peek, gaps, column)
-        local work = require(api.base .. "/lib/zones").area(view).w - out.left - out.right
+        local column, now = area.column_gaps(), sides[id] or BOTH
+        local out = M.side_struts(self.config().peek, area.gaps_now(), column, now.left, now.right)
+        local usable = require(api.base .. "/lib/zones").area(view)
+        local work = usable.w - out.left - out.right
         if work <= 0 then return nil end
         local cols = {} -- one per x (to a pixel): windows stacked in a column are one, as wide as the widest
         for _, w in ipairs(wins) do
@@ -568,20 +590,34 @@ function M.new(api)
             for _, c in ipairs(cols) do
                 if math.abs(c.x - x) <= 1 then col = c; break end
             end
-            if col then col.width = math.max(col.width, width) else cols[#cols + 1] = { x = x, width = width } end
+            if not col then col = { x = x, width = width, ids = {} }; cols[#cols + 1] = col end
+            col.width = math.max(col.width, width)
+            col.ids[#col.ids + 1] = tostring(read(w, "address"))
         end
-        local asked = 0
-        for _, c in ipairs(cols) do asked = asked + c.width + column.left + column.right end
-        return asked / work > M.PEEK_OVERFLOW
+        table.sort(cols, function(p, q) return p.x < q.x end)
+        local asked, left, right, order = 0, false, false, { tostring(read(active, "address")) }
+        for _, c in ipairs(cols) do
+            local f = c.width + column.left + column.right
+            asked = asked + f
+            table.sort(c.ids)
+            order[#order + 1] = table.concat(c.ids, ",") .. ":" .. math.floor(f / work * 20 + 0.5)
+            if c.x < usable.x - 1 then left = true end
+            if c.x + c.width > usable.x + usable.w + 1 then right = true end
+        end
+        if asked / work <= M.PEEK_OVERFLOW then left, right = false, false end
+        return left, right, table.concat(order, "|")
     end
 
-    -- Lifts the margins of a desk while its active window fills it (`fills`) or while its columns fit the work area
-    -- (`overflows`: none or one window needs no measure), and puts the peek back otherwise. `active` is the desk's
+    -- Sets the peek of a desk on the sides that have a neighbor (`neighbors`): none while its active window fills it
+    -- (`fills`) or while its columns fit the work area (none or one window needs no measure). `active` is the desk's
     -- active window (the one a window.active event brings), false for none, and nil to ask the desk for its last
-    -- focused one; `ignore` is a window that is closing. A desk with no window at all is lifted too, so that its first
+    -- focused one; `ignore` is a window that is closing. A desk with no window at all has no peek, so that its first
     -- window does not open narrow and then widen. When what the desk lays out cannot be read, nothing changes. Writes
     -- a rule only when the state changes: Hyprland's events that tell of a state (window.update_rules) come in numbers,
     -- and every rule asks for a refresh that fires them again.
+    -- A margin moves and resizes the windows, so it can start an alternation. The guard: the order of a desk (the
+    -- active window, the columns by x, their fractions to a twentieth: nothing a margin changes) is its signature;
+    -- while it stays the same the state is written twice at most (guard[id].n), and a new signature starts again.
     -- A floating window (a dialog, a menu) is not in the layout: its focus changes nothing, the desk keeps the margins
     -- of the window it lays out, and it is not counted. No timer.
     function self.sync_desk(ws, active, ignore)
@@ -589,21 +625,28 @@ function M.new(api)
         if not id or not peek_ids[id] then return end
         if active == nil then active = read(ws, "last_window") end
         if active and read(active, "floating") == true then return end
-        local want = fills(active)
-        if not want then
+        local left, right, order = false, false, nil
+        if not fills(active) then
             local wins = tiled_windows(id, ignore)
             if wins == nil then return end
-            if #wins <= 1 then
-                want = true
-            else
-                local over = overflows(ws, id, wins)
-                if over == nil then return end
-                want = not over
+            if #wins > 1 then
+                left, right, order = neighbors(ws, id, wins, active)
+                if left == nil then return end
             end
         end
-        if (lifted[id] == true) == want then return end
-        lifted[id] = want or nil
-        put_margins(id, want)
+        local g = guard[id]
+        if g == nil or g.order ~= order then
+            g = { order = order, n = 0 }
+            guard[id] = g
+        end
+        local now = sides[id] or BOTH
+        if now.left == left and now.right == right then return end
+        if order ~= nil then
+            if g.n >= 2 then return end
+            g.n = g.n + 1
+        end
+        sides[id] = { left = left, right = right }
+        put_margins(id, left, right)
     end
 
     -- A window whose state may have changed: it counts when it is the active window of its desk (a window behind
@@ -616,8 +659,9 @@ function M.new(api)
         self.sync_desk(ws, win)
     end
 
-    -- The desk of the active window, again: after a width key (SCROLLING_ACTIONS: colresize), whose layout message may
-    -- return before the columns are laid out again, so that the boxes read now can be the old ones (see the header).
+    -- The desk of the active window, again: after a layout message of ours (scroll_action, focus_action: the focus of
+    -- a column, swapcol, colresize), which may return before the columns are laid out again, so that the boxes read now
+    -- can be the old ones (see the header).
     function self.sync_active()
         local ok, win = pcall(hl.get_active_window)
         if ok and win ~= nil then self.sync_desk(read(win, "workspace"), win) end
@@ -810,7 +854,9 @@ function M.new(api)
     -- (M.vertical), not the mode of the desk: on a vertical axis they exist on every desk (a desk that does not scroll
     -- runs VERTICAL_KEYS, so the hook exists without any scrolling workspace), on a horizontal axis they have no
     -- scrolling meaning at all, a desk set to Scrolling included (nil: the catalog's own action). A general Scrolling
-    -- mode, whose desks scroll, runs exactly what it ran before the axis existed.
+    -- mode, whose desks scroll, runs exactly what it ran before the axis existed. Each layout message it sends (the
+    -- focus of a column, swapcol, colresize) moves the strip or its columns, which the sides of the peek follow, so
+    -- the decision of the desk is made again right after the dispatch (sync_active), not only at the focus event.
     function self.scroll_action(id, key, plain, event)
         local keys = M.SCROLLING_KEYS[id]
         local what, layout = M.SCROLLING_ACTIONS[id], true
@@ -830,7 +876,7 @@ function M.new(api)
                 elseif type(hl.dsp.layout) == "function" then
                     hl.dispatch(hl.dsp.layout(what))
                     if layout and event then hl.dispatch(event) end
-                    if what:find("^colresize") then self.sync_active() end
+                    self.sync_active()
                 end
             elseif axis then
                 hl.dispatch(hl.dsp.focus(axis))
@@ -851,7 +897,10 @@ function M.new(api)
             local mode = ok and win ~= nil and self.mode_of_window(win) or nil
             if mode == "floating" and snap then return snap(ARROW_OF[direction]) end
             local msg = mode == "scrolling" and M.SCROLLING_FOCUS[direction] or nil
-            if msg and type(hl.dsp.layout) == "function" then return hl.dispatch(hl.dsp.layout(msg)) end
+            if msg and type(hl.dsp.layout) == "function" then
+                hl.dispatch(hl.dsp.layout(msg))
+                return self.sync_active() -- the strip moved: the sides of the peek again
+            end
             hl.dispatch(plain)
         end
     end

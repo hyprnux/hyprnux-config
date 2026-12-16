@@ -202,10 +202,17 @@ scrolls or floats is enough to act. The path unit watches both files.
   are grouped by their x into columns (stacked windows count once), and the widths they ask, edges included, are
   compared with the work area (the monitor less its reserved area and the margins in force on that desk). The ratio
   does not depend on those margins, so it does not flap, and the desk overflows above `M.PEEK_OVERFLOW` (1.02). One
-  window or none, two columns of half and three of a third fit: the margins are the plain ones. The decision is made
-  again on `window.open`, `window.active`, `window.close`, `window.move_to_workspace` and after the width keys
-  (`colresize`); a box or a monitor that does not read changes nothing, and a resize by the mouse has no event of its
-  own.
+  window or none, two columns of half and three of a third fit: the margins are the plain ones. When the desk
+  overflows, the peek is set per side (`M.side_struts`: the peek on the side that has it, the user's `gaps_out` on the
+  other): on the left when a column starts before the left edge of the usable area of the screen (the monitor less
+  its reserved area, which the margins do not move), on the right when one ends after its right edge, so that the edge
+  of the strip has none. The columns are fractions of the work area, so they widen a little (the margin given back)
+  when the view reaches an edge of the strip and narrow again on leaving it. A margin moves the windows and fires the
+  events again: while the order of a desk (the active window, the columns by x, their fractions to a twentieth) is the
+  same, its state is written twice at most. The decision is made again on `window.open`, `window.active`,
+  `window.close`, `window.move_to_workspace` and right after every layout message the shortcuts send (`scroll_action`
+  and `focus_action`: the focus of a column, `swapcol`, `colresize`), because the sides follow the scroll position; a
+  box or a monitor that does not read changes nothing, and a resize by the mouse has no event of its own.
   The peek gives way to a window that fills its desk: while the ACTIVE window of a scrolling desk with a peek is
   maximized (`fullscreen` = 1) or in fake fullscreen (`fullscreen` = 0 and `fullscreen_client` = 2: the bind
   SUPER + ALT + F, `fullscreen_state` client 3, internal 0), the desk's margins are the plain ones (`M.plain_struts`:
