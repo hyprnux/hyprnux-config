@@ -808,7 +808,6 @@ mod tests {
     /// The shell's catalog, which is another package's: this package's copy
     /// of it, below `tools/data/foreign/`.
     fn shell_catalog_path() -> PathBuf {
-        // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d/hyprnux-shell.json
         crate::testing::package_path("hyprnux-shell", "shortcuts.d/hyprnux-shell.json")
     }
 

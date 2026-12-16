@@ -31,7 +31,6 @@ fn configs_dir() -> PathBuf {
 /// (`tools/data/foreign/hyprnux-shell/shortcuts.d`), so the test needs no
 /// other repository. A copy that is not there fails the test.
 fn catalog_folders() -> Vec<PathBuf> {
-    // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d packages/hyprnux-shell/settings.d -- the other package's catalog and pages
     let folders = vec![
         configs_dir().join("shortcuts.d"),
         configs_dir().join("tools/data/foreign/hyprnux-shell/shortcuts.d"),

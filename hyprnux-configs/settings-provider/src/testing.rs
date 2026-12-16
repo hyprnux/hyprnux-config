@@ -47,7 +47,6 @@ pub fn package_path(name: &str, relative: &str) -> std::path::PathBuf {
 /// standard's `docs/standard` folder, as this package keeps it: the copy
 /// below `tools/data/foreign/standard/`. See [`package_path`].
 pub fn standard_file(relative: &str) -> std::path::PathBuf {
-    // hyprnux-inputs: docs/standard
     package_path("standard", relative)
 }
 

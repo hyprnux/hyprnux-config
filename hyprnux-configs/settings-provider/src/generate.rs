@@ -964,7 +964,6 @@ bind("SUPER + ALT + W", hl.dsp.window.close(), { description = "Close again" })"
     /// the shell's, as `catalog.rs`'s own tests read them — so a test can run
     /// the generator over every real action instead of a hand-built few.
     fn shipped_catalogs() -> Catalogs {
-        // hyprnux-inputs: packages/hyprnux-shell/shortcuts.d
         let shell = crate::testing::package_path("hyprnux-shell", "shortcuts.d");
         discover(&[
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shortcuts.d"),
