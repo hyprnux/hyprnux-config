@@ -197,6 +197,9 @@ scrolls or floats is enough to act. The path unit watches both files.
   (left and right px for 0, 56 and 120, a tiled workspace unchanged). Only the default gaps (4 and 5) and border
   (1) are measured: the split of the 5 into `gaps_in` and `border_size` is the reading that matches the run, not a
   measure of other values.
+  The peek also gives way to a lone window: a scrolling desk with a peek that has at most one mapped, non floating
+  window (counted with `hl.get_windows`, a window that is closing left out) takes the plain margins, and the peek
+  is back when a second one opens (`window.open`, `window.active`, `window.close`, `window.move_to_workspace`).
   The peek gives way to a window that fills its desk: while the ACTIVE window of a scrolling desk with a peek is
   maximized (`fullscreen` = 1) or in fake fullscreen (`fullscreen` = 0 and `fullscreen_client` = 2: the bind
   SUPER + ALT + F, `fullscreen_state` client 3, internal 0), the desk's margins are the plain ones (`M.plain_struts`:

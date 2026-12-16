@@ -12,6 +12,9 @@ return function(T)
 
     -- o.settings: the text of hyprnux/settings.lua (where the setting "desks vertical" is written).
     -- o.theme: the text of the theme level, in the state folder.
+    -- `listed`: the windows hl.get_windows lists in the desk tests below (window() and sibling() fill it); a sim made
+    -- by new() starts with none, unless o.windows lists some.
+    local listed = {}
     local function new(source, o)
         o = o or {}
         local files = {}
@@ -20,6 +23,8 @@ return function(T)
         if o.theme then files[THEME] = o.theme end
         local sim = T.sim({ files = files, windows = o.windows, workspaces = o.workspaces })
         T.ok(sim.load())
+        listed = {}
+        if not o.windows then sim.G.hl.get_windows = function() return listed end end
         return sim
     end
     local function since(sim, n)
@@ -381,7 +386,18 @@ return function(T)
         local win = { address = address, mapped = true, floating = false, fullscreen = 0, fullscreen_client = 0, workspace = ws }
         for k, v in pairs(o or {}) do win[k] = v end
         ws.last_window = win
+        for i, w in ipairs(listed) do
+            if w.address == address then listed[i] = win; return win end
+        end
+        listed[#listed + 1] = win
         return win
+    end
+    -- Another tiled window of the desk, listed, that is not its last focused one: with it the desk has a neighbor
+    -- to show, whatever the window under test is.
+    local function sibling(ws, address)
+        local last = ws.last_window
+        window(address, ws)
+        ws.last_window = last
     end
     -- How many margin rules the config has written so far, the ones of the load included.
     local function margin_rules(sim)
@@ -398,6 +414,7 @@ return function(T)
         local sim = new('return { mode = "scrolling" }')
         T.eq(sim.errors(), {})
         local d7, d8 = desk(7), desk(8)
+        sibling(d7, "0xc1")
         local a = window("0xa1", d7)
         window("0xb1", d8)
         local loaded = margin_rules(sim)
@@ -424,6 +441,7 @@ return function(T)
     T.test("modes: a window in fake fullscreen lifts them too, told by window.update_rules, which fires all the time", function()
         local sim = new('return { mode = "scrolling" }')
         local d7 = desk(7)
+        sibling(d7, "0xc1")
         local a = window("0xa1", d7)
         local loaded = margin_rules(sim)
         for _ = 1, 5 do sim.emit("window.update_rules", a) end
@@ -443,6 +461,8 @@ return function(T)
     T.test("modes: real fullscreen, a client that is only maximized, a floating or an unmapped window lift nothing", function()
         local sim = new('return { mode = "scrolling" }')
         local d7 = desk(7)
+        sibling(d7, "0xc1")
+        sibling(d7, "0xc2")
         local loaded = margin_rules(sim)
         for _, state in ipairs({
             { fullscreen = 2, fullscreen_client = 2 }, -- real fullscreen: the window covers the monitor whatever the margins
@@ -495,6 +515,7 @@ return function(T)
         local sim = new('return { mode = "scrolling" }')
         local d7 = desk(7)
         local other = window("0xb1", d7)
+        sibling(d7, "0xb2")
         local a = window("0xa1", d7, { fullscreen = 1 })
         sim.emit("window.active", a)
         T.eq(struts(sim)[7], PLAIN)
@@ -549,9 +570,11 @@ return function(T)
 
     T.test("modes: the desks are read again on config.reloaded and when a window moves: a window already filling its desk lifts it", function()
         local d7, d8 = desk(7), desk(8)
-        local a = window("0xa1", d7, { fullscreen = 1 })
-        window("0xb1", d8)
         local sim = new('return { mode = "scrolling" }', { workspaces = { d7, d8 } })
+        sibling(d7, "0xc7")
+        local a = window("0xa1", d7, { fullscreen = 1 })
+        sibling(d8, "0xc8")
+        window("0xb1", d8)
         T.eq(struts(sim)[7], sides(49), "a load starts from the peek everywhere")
         sim.emit("config.reloaded")
         T.eq(struts(sim)[7], PLAIN, "the maximized window was there before the reload")
@@ -575,7 +598,10 @@ return function(T)
         } })
         T.ok(sim.load())
         T.eq(sim.errors(), {})
+        listed = {}
+        sim.G.hl.get_windows = function() return listed end
         local d2 = desk(2)
+        sibling(d2, "0xc2")
         local a = window("0xa1", d2, { fullscreen = 1 })
         sim.emit("window.fullscreen", a)
         T.eq(struts(sim)[2], { top = 10, right = 12, bottom = 14, left = 16 }, "the gaps_out of custom.lua on the four sides")
@@ -583,6 +609,64 @@ return function(T)
         sim.emit("window.fullscreen", a)
         T.eq(struts(sim)[2], { top = 10, right = 48, bottom = 14, left = 48 }, "the peek of the load again")
         T.eq(modes.plain_struts({ top = 1, right = 2, bottom = 3, left = 4, inner_x = 8, inner_y = 8 }), { top = 1, right = 2, bottom = 3, left = 4 })
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    -- A lone window has no neighbor to show: a desk with at most one mapped, non floating window has the plain margins.
+    T.test("modes: a lone window takes the plain margins, the peek is back with a second window, and again plain when one closes", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        local loaded = margin_rules(sim)
+        sim.emit("window.open", a)
+        T.eq(struts(sim)[7], PLAIN, "one window on the desk: no neighbor")
+        T.eq(struts(sim)[8], sides(49), "another desk keeps its peek")
+        for _, event in ipairs({ "window.open", "window.active", "window.update_rules", "window.fullscreen" }) do sim.emit(event, a) end
+        T.eq(margin_rules(sim), loaded + 1, "the same state again, whatever the event: nothing written")
+        local b = window("0xb1", d7)
+        sim.emit("window.open", b)
+        T.eq(struts(sim)[7], sides(49), "a second window: the peek is back")
+        T.eq(margin_rules(sim), loaded + 2)
+        sim.emit("window.close", b) -- still listed while it closes: it does not count
+        T.eq(struts(sim)[7], PLAIN, "one of the two closes: plain again")
+        T.eq(margin_rules(sim), loaded + 3)
+        table.remove(listed, 2) -- b is gone
+        d7.last_window = a
+        sim.emit("window.close", a)
+        T.eq(margin_rules(sim), loaded + 3, "the last window closes: the desk stays plain, so its next window opens wide")
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a floating window does not count: a dialog beside a lone window leaves the margins plain", function()
+        local sim = new('return { mode = "scrolling" }')
+        local d7 = desk(7)
+        local a = window("0xa1", d7)
+        sim.emit("window.open", a)
+        local n = margin_rules(sim)
+        local dialog = window("0xd1", d7, { floating = true })
+        for _, event in ipairs({ "window.open", "window.active", "window.update_rules" }) do sim.emit(event, dialog) end
+        d7.last_window = a
+        sim.emit("window.active", a)
+        T.eq(margin_rules(sim), n, "the dialog opens and the focus comes back: nothing written")
+        T.eq(struts(sim)[7], PLAIN)
+        d7.last_window = dialog
+        sim.emit("window.close", dialog)
+        T.eq(margin_rules(sim), n)
+        T.eq(sim.runtime_errors(), {})
+    end)
+
+    T.test("modes: a window moved to another desk, or a reload, counts the windows of every desk again", function()
+        local d7, d8 = desk(7), desk(8)
+        local sim = new('return { mode = "scrolling" }', { workspaces = { d7, d8 } })
+        window("0xa1", d7)
+        local b = window("0xb1", d7)
+        sim.emit("config.reloaded")
+        T.eq(struts(sim)[7], sides(49), "two windows on desk 7: the peek")
+        T.eq(struts(sim)[8], PLAIN, "no window on desk 8: plain")
+        b.workspace, d8.last_window, d7.last_window = d8, b, listed[1]
+        sim.emit("window.move_to_workspace", b, d8)
+        T.eq(struts(sim)[7], PLAIN, "desk 7 is left with one window")
+        T.eq(struts(sim)[8], PLAIN, "desk 8 has one")
         T.eq(sim.runtime_errors(), {})
     end)
 
