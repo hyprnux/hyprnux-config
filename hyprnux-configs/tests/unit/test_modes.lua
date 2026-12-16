@@ -445,6 +445,17 @@ return function(T)
     -- The peek on one side only: 44 + 5 there, the ordinary margin (5) on the other.
     local RIGHT = { top = 5, right = 49, bottom = 5, left = 5 }
     local LEFT = { top = 5, right = 5, bottom = 5, left = 49 }
+    -- What the sim answers for the two options of the prediction of a click (forecast in lib/modes.lua): nothing, unless a
+    -- test says so with this; an option that does not read has Hyprland's default, 1 (fit) and 0.4, so the prediction
+    -- plays by default. A test of the MEASURE alone reads a fit method other than 1 (fit_options(sim, 0)).
+    local function fit_options(sim, method, visible)
+        local get = sim.G.hl.get_config
+        sim.G.hl.get_config = function(key)
+            if key == "scrolling:focus_fit_method" then return method end
+            if key == "scrolling:follow_min_visible" then return visible end
+            return get(key)
+        end
+    end
 
     T.test("modes: a maximized active window lifts the margins of its desk and the peek is back when it leaves the state", function()
         local sim = new('return { mode = "scrolling" }')
@@ -496,6 +507,7 @@ return function(T)
 
     T.test("modes: real fullscreen, a client that is only maximized, a floating or an unmapped window lift nothing", function()
         local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 0) -- the measure alone: the active column (the third, 1995 to 3505) is cut, and would be predicted
         local d7 = desk(7)
         sibling(d7, "0xc1")
         sibling(d7, "0xc2")
@@ -735,6 +747,7 @@ return function(T)
 
     T.test("modes: three columns of half the work area overflow it: the peek is there", function()
         local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 0) -- the measure alone: c, opened last, is cut on the right and would be predicted
         local d7 = desk(7)
         local a = window("0xa1", d7)
         sim.emit("window.open", a)
@@ -786,7 +799,7 @@ return function(T)
         -- only when the windows change, never by themselves
         local c = window("0xc1", d7)
         lay({ { 0.5, a }, { 0.5, b }, { 0.5, c } }, "right")
-        sim.emit("window.active", c)
+        sim.emit("window.active", a) -- a, whole in the work area (49 to 1196): measured; c would be cut and predicted
         T.eq(margin_rules(sim), n, "three halves: still the peek on the right")
         a.fullscreen = 1
         sim.emit("window.active", a)
@@ -809,6 +822,7 @@ return function(T)
 
     T.test("modes: a box or a monitor that cannot be read changes nothing, whichever the state", function()
         local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 0) -- the measure alone: b (2995 to 4505) is cut and would be predicted once it reads
         local d7 = desk(7)
         local a = window("0xa1", d7)
         sim.emit("window.open", a)
@@ -911,6 +925,7 @@ return function(T)
     -- its columns by x and their fractions to a twentieth) is the same, its state is written twice at most.
     T.test("modes: for one order of the desk a third change of state is not written; another order starts again", function()
         local sim = new('return { mode = "scrolling" }')
+        fit_options(sim, 0) -- the measure alone: a at the right pixels is cut with nothing showing, and would be predicted
         local d7 = desk(7)
         local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
         local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
@@ -954,23 +969,14 @@ return function(T)
     end)
 
     -- A focus event (a click) comes before Hyprland scrolls the strip, so the boxes it finds are the ones from before:
-    -- when the active column is cut with little of it showing, the sides are predicted (forecast in lib/modes.lua).
-    -- The sim answers the two options only when a test says so.
-    local function fit_options(sim, method, visible)
-        local get = sim.G.hl.get_config
-        sim.G.hl.get_config = function(key)
-            if key == "scrolling:focus_fit_method" then return method end
-            if key == "scrolling:follow_min_visible" then return visible end
-            return get(key)
-        end
-    end
-
+    -- when the active column is cut with little of it showing, the sides are predicted (forecast in lib/modes.lua,
+    -- fit_options above says how the sim answers the options).
     T.test("modes: a click on the first column, cut on the left, gets the peek of where it will stand (fit method 1 only)", function()
         for _, case in ipairs({
             { method = 1, visible = 0.4, want = RIGHT, what = "fit: the first column will stand at the left edge: a neighbor on the right only" },
             { method = 0, visible = 0.4, want = LEFT, what = "another fit method: measured, the column is still cut" },
-            { method = nil, visible = 0.4, want = LEFT, what = "the method does not read: measured" },
-            { method = 1, visible = nil, want = LEFT, what = "the threshold does not read: measured" },
+            { method = nil, visible = 0.4, want = RIGHT, what = "the method does not read: Hyprland's default, 1, predicted" },
+            { method = 1, visible = nil, want = RIGHT, what = "the threshold does not read: Hyprland's default, 0.4, predicted" },
         }) do
             local sim = new('return { mode = "scrolling" }')
             fit_options(sim, case.method, case.visible)
@@ -989,6 +995,26 @@ return function(T)
             T.eq(margin_rules(sim), loaded + (case.want == RIGHT and 2 or 1), case.what)
             T.eq(sim.runtime_errors(), {})
         end
+    end)
+
+    T.test("modes: with no option set in the sim, the click is predicted with Hyprland's defaults: fit method 1 and 0.4", function()
+        T.eq(modes.FOCUS_FIT_DEFAULT, 1)
+        T.eq(modes.FOLLOW_MIN_VISIBLE_DEFAULT, 0.4)
+        local sim = new('return { mode = "scrolling" }')
+        T.eq(sim.G.hl.get_config("scrolling:focus_fit_method"), nil, "nothing reads: no fit_options here")
+        T.eq(sim.G.hl.get_config("scrolling:follow_min_visible"), nil)
+        local d7 = desk(7)
+        local a, b, c = window("0xa1", d7), window("0xb1", d7), window("0xc1", d7)
+        local trio = { { 0.5, a }, { 0.5, b }, { 0.5, c } }
+        local loaded = margin_rules(sim)
+        lay(trio, "both", -1125) -- the view on b and c
+        sim.emit("window.active", c)
+        T.eq(struts(sim)[7], LEFT)
+        lay(trio, "left", -1147) -- the click on a: its box -1054 to 93 in the work area 93 to 2387, nothing of it shows
+        sim.emit("window.active", a)
+        T.eq(struts(sim)[7], RIGHT, "predicted, the measure would say left")
+        T.eq(margin_rules(sim), loaded + 2)
+        T.eq(sim.runtime_errors(), {})
     end)
 
     T.test("modes: window.update_rules, fired by the rule of a prediction, predicts too and does not undo it before the scroll", function()

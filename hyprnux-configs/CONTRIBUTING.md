@@ -216,7 +216,8 @@ scrolls or floats is enough to act. The path unit watches both files.
   event (a click: `window.active`, `window.open`, and `window.update_rules`, which the rule of a prediction fires
   before the scroll) comes before Hyprland scrolls the strip, so it predicts instead of measuring (`forecast`): when
   `scrolling:focus_fit_method` is 1 and the active column is cut with less than `scrolling:follow_min_visible` of it in
-  the work area, the sides are those the strip will have with that column against the edge it was cut at. The touchpad
+  the work area, the sides are those the strip will have with that column against the edge it was cut at; an option
+  that does not read has Hyprland's default (1 and 0.4: `M.FOCUS_FIT_DEFAULT`, `M.FOLLOW_MIN_VISIBLE_DEFAULT`). The touchpad
   scrolls the strip natively, with no event: only the next focus corrects that.
   The peek gives way to a window that fills its desk: while the ACTIVE window of a scrolling desk with a peek is
   maximized (`fullscreen` = 1) or in fake fullscreen (`fullscreen` = 0 and `fullscreen_client` = 2: the bind

@@ -193,7 +193,8 @@ M.SCROLLING_OPTIONS = { column_width = 0.5, explicit_column_widths = "0.333, 0.5
 -- scrolling:follow_min_visible, with scrolling:focus_fit_method 1, the event predicts the sides the strip will have
 -- with that column against the edge it was cut at (forecast) instead of measuring; window.update_rules, which the
 -- rule it writes fires, predicts too, so that it does not undo that before the scroll (once the strip is scrolled the
--- column is whole and forecast leaves it to the measure). The touchpad scrolls the strip natively, with no event at
+-- column is whole and forecast leaves it to the measure). An option that does not read has Hyprland's default
+-- (M.FOCUS_FIT_DEFAULT, M.FOLLOW_MIN_VISIBLE_DEFAULT). The touchpad scrolls the strip natively, with no event at
 -- all: only the next focus corrects that. It is a workspace rule again, at runtime (install, sync_desk): only that
 -- desk, only with a peek, never another mode. A margin moves and resizes the windows, which fires the events again:
 -- while the order of a desk (the active window, the columns by x, their fractions to a twentieth) does not change,
@@ -223,6 +224,11 @@ function M.side_struts(peek, gaps, column, left, right)
         right = right and both.right or gaps.right,
     }
 end
+
+-- The defaults of Hyprland's scrolling:focus_fit_method (1, "fit") and scrolling:follow_min_visible (0.4), taken by
+-- the prediction of a click (forecast) when the option does not read: this config sets neither of them.
+M.FOCUS_FIT_DEFAULT = 1
+M.FOLLOW_MIN_VISIBLE_DEFAULT = 0.4
 
 -- A desk overflows when the columns ask for more than this times the work area. Above 1 on purpose: the sizes
 -- are whole pixels, and a few pixels of rounding must not count as a column out of the screen.
@@ -569,15 +575,18 @@ function M.new(api)
     -- (the usable area less the margins in force), and puts the column against the edge it was cut at: the left edge
     -- has a neighbor when a column comes before it, the right edge when the columns from it on overflow `work`
     -- (the sum of their fractions), and the other way round. `cols` come sorted by x, each with its fraction `f` in
-    -- pixels; `address` is the active window's. nil (the caller measures) when an option does not read, the column
-    -- shows enough, is whole in the work area, is cut on both sides, or is not found.
+    -- pixels; `address` is the active window's. An option that does not read has Hyprland's default (M.FOCUS_FIT_DEFAULT,
+    -- M.FOLLOW_MIN_VISIBLE_DEFAULT: this config sets neither). nil (the caller measures) when the fit method read is not
+    -- 1, the column shows enough, is whole in the work area, is cut on both sides, or is not found.
     local function forecast(area, cols, address, x0, x1, work, column)
-        local function option(key)
+        local function option(key, default) -- an option that does not read (nil, an error, no number) has Hyprland's default
             local ok, v = pcall(hl.get_config, key)
-            if ok then return area.num(v) end
+            local n = ok and area.num(v) or nil
+            if n == nil then return default end
+            return n
         end
-        local follow = option("scrolling:follow_min_visible")
-        if option("scrolling:focus_fit_method") ~= 1 or follow == nil then return nil end
+        if option("scrolling:focus_fit_method", M.FOCUS_FIT_DEFAULT) ~= 1 then return nil end
+        local follow = option("scrolling:follow_min_visible", M.FOLLOW_MIN_VISIBLE_DEFAULT)
         local k
         for i, c in ipairs(cols) do
             for _, id in ipairs(c.ids) do
