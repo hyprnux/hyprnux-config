@@ -1426,17 +1426,12 @@ fn read_text(path: &Path, marker: &str) -> Result<Option<String>, String> {
 
 /// What the base loads from the level at `path`, as text: `None` for a path
 /// it could load nothing from (no file, a folder, a file that cannot be
-/// opened) and for a file over [`MAX_FILE_BYTES`], which this module does not
-/// read. Bytes that are not UTF-8 read as the replacement character: the base
-/// loads such a file all the same, and they can only be in a comment or in a
-/// string that is none of the modes.
+/// opened, a named pipe) and for a file over [`MAX_FILE_BYTES`], which this
+/// module does not read. Bytes that are not UTF-8 read as the replacement
+/// character: the base loads such a file all the same, and they can only be
+/// in a comment or in a string that is none of the modes.
 fn level_text(path: &Path) -> Option<String> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(MAX_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
+    let bytes = crate::files::read_bounded(path, MAX_FILE_BYTES).ok()?;
     (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -3648,6 +3643,16 @@ mod tests {
             Ok(Restored { restored: vec![] })
         );
         assert!(modes_file(&home).is_dir());
+    }
+
+    /// A named pipe where a level file belongs is no file: the read gives
+    /// `None` at once instead of waiting for a writer.
+    #[test]
+    fn a_level_that_is_a_named_pipe_reads_as_no_file() {
+        let dir = crate::testing::test_dir("level-fifo");
+        let path = dir.path().join("window-modes.lua");
+        crate::testing::make_fifo(&path);
+        assert_eq!(level_text(&path), None);
     }
 
     /// A file over the size limit is one this module does not read, whatever

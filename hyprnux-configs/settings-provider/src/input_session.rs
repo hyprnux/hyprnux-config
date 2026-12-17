@@ -23,7 +23,6 @@
 //!   folders ([`Machine`]): the system's for `Real`, the fake computer a
 //!   fixture's session file names for `Fixture`, none for `Refuse`.
 
-use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -58,17 +57,15 @@ pub struct WireFile {
 /// with its text (`None`: missing, unreadable, or over
 /// [`MAX_FILE_BYTES`], as the write refuses it).
 pub fn read_data_file(path: &std::path::Path, marker: &str) -> (WireFile, Option<String>) {
-    let mut text = String::new();
-    let read = std::fs::File::open(path).and_then(|file| {
-        file.take(MAX_FILE_BYTES + 1)
-            .read_to_string(&mut text)
-            .map(|_| ())
-    });
+    let read = crate::files::read_bounded(path, MAX_FILE_BYTES);
     let exists = match &read {
-        Ok(()) => true,
+        Ok(_) => true,
         Err(error) => error.kind() != std::io::ErrorKind::NotFound,
     };
-    let text = (read.is_ok() && text.len() as u64 <= MAX_FILE_BYTES).then_some(text);
+    let text = read
+        .ok()
+        .filter(|bytes| bytes.len() as u64 <= MAX_FILE_BYTES)
+        .and_then(|bytes| String::from_utf8(bytes).ok());
     let file = WireFile {
         path: path.display().to_string(),
         exists,
@@ -418,6 +415,19 @@ pub(crate) mod tests {
             paths: Some(Paths::from_config_home(config)),
             shortcuts_dirs: Vec::new(),
         })
+    }
+
+    /// A named pipe where a data file belongs is there but unreadable: the
+    /// read answers at once, with no text and not as a foreign file.
+    #[test]
+    fn a_data_file_that_is_a_named_pipe_exists_with_no_text() {
+        let dir = crate::testing::test_dir("data-fifo");
+        let path = dir.path().join("input.lua");
+        crate::testing::make_fifo(&path);
+        let (file, text) = read_data_file(&path, "-- marker");
+        assert!(file.exists);
+        assert!(!file.foreign);
+        assert_eq!(text, None);
     }
 
     /// A fake compositor answering `replies`, the base loaded unless a

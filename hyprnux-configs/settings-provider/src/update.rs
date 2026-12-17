@@ -35,7 +35,7 @@ impl FileWriter {
 
 /// Linux's `O_NONBLOCK` (`asm-generic/fcntl.h`, x86_64 and aarch64): the
 /// flag Settings takes from `libc`, which this crate doesn't depend on.
-const O_NONBLOCK: i32 = 0o4000;
+pub(crate) const O_NONBLOCK: i32 = 0o4000;
 
 /// The largest file [`update_file`] reads (`mimeapps.list` and friends
 /// are a few KiB): anything bigger is refused, never truncated.

@@ -681,15 +681,10 @@ pub fn gesture_caller_in(dirs: &[PathBuf]) -> Option<String> {
     None
 }
 
-/// At most [`MAX_BYTES`] + 1 bytes of `path`, `None` when it can't be read.
+/// At most [`MAX_BYTES`] + 1 bytes of `path`, `None` when it can't be read
+/// or is not a regular file (a named pipe is never waited on).
 fn read_bounded(path: &Path) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let file = std::fs::File::open(path).ok()?;
-    let mut bytes = Vec::new();
-    file.take(MAX_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    Some(bytes)
+    crate::files::read_bounded(path, MAX_BYTES as u64).ok()
 }
 
 /// Why a setting wasn't taken back.
@@ -833,6 +828,15 @@ mod tests {
         let path = dir.join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
+    }
+
+    /// A named pipe where `custom.lua` belongs reads as no file, at once.
+    #[test]
+    fn a_named_pipe_reads_as_no_file() {
+        let dir = crate::testing::test_dir("pointing-fifo");
+        let path = dir.path().join("custom.lua");
+        crate::testing::make_fifo(&path);
+        assert_eq!(read_bounded(&path), None);
     }
 
     fn paths(scan: &CustomScan) -> Vec<(&str, &str)> {

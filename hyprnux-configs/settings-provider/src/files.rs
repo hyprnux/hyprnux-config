@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -69,6 +69,31 @@ pub fn sorted_entries(dir: &Path) -> Vec<PathBuf> {
         .unwrap_or_default();
     entries.sort();
     entries
+}
+
+/// At most `max` + 1 bytes of the regular file at `path`, so a caller that
+/// refuses more than `max` never reads further. A symlink is followed, as
+/// [`write_atomic`] follows it (dotfiles), and the open never waits: opening
+/// a named pipe for reading blocks until a writer comes, so `O_NONBLOCK`
+/// makes it return and the open descriptor's own metadata refuses anything
+/// but a regular file (a pipe, a folder, a device).
+pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<Vec<u8>> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(crate::update::O_NONBLOCK)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
+    }
+    let limit = max.saturating_add(1);
+    let mut bytes = Vec::new();
+    file.take(limit).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// Distinguishes the temp files of concurrent writes from one process.
@@ -196,6 +221,47 @@ mod tests {
             fs::metadata(&real).unwrap().permissions().mode() & 0o777,
             0o640
         );
+    }
+
+    #[test]
+    fn a_bounded_read_gives_a_regular_file_and_one_past_the_limit() {
+        let dir = crate::testing::test_dir("files-bounded");
+        let path = dir.path().join("level.lua");
+        fs::write(&path, "abcdef").unwrap();
+        assert_eq!(read_bounded(&path, 100).unwrap(), b"abcdef");
+        assert_eq!(read_bounded(&path, 3).unwrap(), b"abcd");
+    }
+
+    #[test]
+    fn a_bounded_read_follows_a_link_to_a_regular_file() {
+        let dir = crate::testing::test_dir("files-bounded-link");
+        let real = dir.path().join("real.lua");
+        fs::write(&real, "dotfile").unwrap();
+        let link = dir.path().join("link.lua");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert_eq!(read_bounded(&link, 100).unwrap(), b"dotfile");
+    }
+
+    #[test]
+    fn a_bounded_read_refuses_a_folder() {
+        let dir = crate::testing::test_dir("files-bounded-folder");
+        let error = read_bounded(dir.path(), 100).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn a_bounded_read_refuses_a_named_pipe_without_waiting() {
+        let dir = crate::testing::test_dir("files-bounded-fifo");
+        let path = dir.path().join("level.lua");
+        crate::testing::make_fifo(&path);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(read_bounded(&path, 100));
+        });
+        let result = receiver
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the read waited on the pipe");
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidInput);
     }
 
     #[test]

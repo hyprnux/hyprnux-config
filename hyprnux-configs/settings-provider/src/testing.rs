@@ -110,6 +110,16 @@ pub fn test_dir(label: &str) -> tempfile::TempDir {
         .expect("a test folder")
 }
 
+/// A named pipe at `path`, made by `mkfifo`. A test that needs one fails
+/// when the command is missing or fails: it is never skipped.
+pub fn make_fifo(path: &Path) {
+    let status = std::process::Command::new("mkfifo")
+        .arg(path)
+        .status()
+        .expect("mkfifo must be installed to run this test");
+    assert!(status.success(), "mkfifo failed: {status}");
+}
+
 /// Runs `body` in a child copy of this test binary whose
 /// `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `HOME` point into a fresh test
 /// folder (given to `body`): for code that reads the environment. Setting
